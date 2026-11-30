@@ -507,8 +507,12 @@ def build_fast_path_payload(
 
     # 3. GPS & E-Lock analytics
     is_fast_no_gps = bool(
-        re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', msg_l)
-        or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', msg_l)
+        re.search(
+            r'\b(?:no|without(?:\s+any)?|had\s+no|have\s+no|has\s+no|lacking|lacked|missing'
+            r'|didn[\'’]?t\s+have|did\s+not\s+have|doesn[\'’]?t\s+have|does\s+not\s+have)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b',
+            msg_l
+        )
+        or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na|not\s+installed|not\s+equipped)\b', msg_l)
         or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', msg_l)
         or re.search(r'\b(?:without\s+(?:any\s+)?gps|no\s+gps|non[\s-]?gps|gps\s+na)\b', msg_l)
     )
@@ -545,6 +549,16 @@ def build_fast_path_payload(
         payload["filters"].append({"field": "FixedELock", "operator": "eq", "value": "inactive"})
     elif bool(re.search(r'\btrips\s+with\s+fixed\s+e[\s-]?lock\b', msg_l)):
         payload["filters"].append({"field": "FixedELock", "operator": "eq", "value": "existing"})
+
+    # Check device analytics via detect_device_analytics
+    if not payload.get("analytics"):
+        from app.llm.intent_detector import detect_device_analytics
+        _dev_a = detect_device_analytics(message)
+        if _dev_a and _dev_a.get("analytics_type"):
+            payload["analytics"] = [{"type": _dev_a["analytics_type"]}]
+            if _dev_a.get("device_filters"):
+                for df in _dev_a["device_filters"]:
+                    payload.setdefault("filters", []).append(df)
 
     # Distance filters (e.g. Fixed GPS distance, Fixed E-Lock distance, Portable E-Lock distance, trip distance)
     from app.llm.intent_detector import extract_distance_filters

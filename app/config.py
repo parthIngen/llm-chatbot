@@ -51,6 +51,15 @@ class Settings(BaseSettings):
     APP_NAME: str = "AI Chatbot Backend"
     DEBUG: bool = False
 
+    # Semantic Query Understanding Settings
+    SEMANTIC_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
+    SEMANTIC_CONFIDENCE_HIGH: float = 0.65
+    SEMANTIC_CONFIDENCE_MEDIUM: float = 0.45
+    SEMANTIC_AMBIGUOUS_DELTA: float = 0.05
+    ENABLE_SEMANTIC_CLASSIFIER: bool = True
+    SEMANTIC_SHADOW_MODE: bool = True
+    SEMANTIC_ROUTING_MODE: str = "shadow"  # "shadow", "active", "disabled"
+
     @model_validator(mode="before")
     @classmethod
     def strip_string_fields(cls, data: Any) -> Any:

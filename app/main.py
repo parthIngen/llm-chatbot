@@ -11,6 +11,14 @@ from app.llm.client import close_shared_client
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if getattr(settings, "ENABLE_SEMANTIC_CLASSIFIER", True):
+        try:
+            logger.info("Initializing SemanticClassifier during application startup...")
+            from app.nlp.semantic_classifier import get_semantic_classifier
+            get_semantic_classifier()
+            logger.info("SemanticClassifier initialized and embeddings cached.")
+        except Exception as e:
+            logger.error(f"Failed to initialize SemanticClassifier: {e}")
     yield
     await close_shared_client()
 

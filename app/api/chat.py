@@ -17,8 +17,11 @@ from app.llm.intent_detector import (
 from app.llm.response_generator import ResponseGenerator
 from app.tools.router import ToolRouter, UnsupportedIntentError
 from app.services.excel_service import generate_trips_excel, EXPORTS_DIR
-from app.utils.logger import log_request_received, log_error
+from app.utils.logger import log_request_received, log_error, logger
 from app.llm.client import LLMRateLimitError
+from app.nlp.routing_engine import get_routing_engine, RouteTier
+from app.query_builder.query_normalizer import execute_top_n_combined
+from app.config import settings
 
 router = APIRouter()
 
@@ -172,30 +175,104 @@ async def chat_endpoint(
         
         query_preprocessing_time = time.perf_counter() - t_prep_start
 
-        # 1. Intent Detection and Entity Extraction
-        t_intent_start = time.perf_counter()
-        try:
-            extraction = await intent_detector.detect(
-                message=request.message,
-                history=[h.model_dump() for h in request.history[-3:]],
-                session_id=session_id
-            )
-        except IntentDetectorError as ide:
-            log_error(session_id, "INTENT_DETECTION_ERROR", str(ide))
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Intent detection service error: {str(ide)}"
-            )
-        intent_detection_time = time.perf_counter() - t_intent_start
+        # 1. Semantic Query Understanding & Routing (Runs in Shadow or Active Mode)
+        t_semantic_start = time.perf_counter()
+        semantic_decision = None
+        if getattr(settings, "ENABLE_SEMANTIC_CLASSIFIER", True):
+            try:
+                routing_engine = get_routing_engine()
+                semantic_decision = routing_engine.route(
+                    message=request.message,
+                    history=[h.model_dump() for h in request.history[-3:]],
+                    session_id=session_id
+                )
+            except Exception as sem_err:
+                log_error(session_id, "SEMANTIC_ROUTING_ERROR", str(sem_err))
+        semantic_pipeline_time = time.perf_counter() - t_semantic_start
 
-        intent = extraction.get("intent", "unknown")
-        entities = extraction.get("entities", {})
-        source = extraction.get("source", "llm")
-        llm_status = extraction.get("llm_status", "success")
-        debug_info = extraction.get("debug", {
-            "source": source,
-            "llm_status": llm_status
-        })
+        # Determine whether to execute via Semantic Hybrid or Legacy Path
+        routing_mode = getattr(settings, "SEMANTIC_ROUTING_MODE", "shadow").lower()
+        use_semantic_hybrid = (
+            routing_mode in ("hybrid", "semantic_first")
+            and semantic_decision is not None
+            and (
+                semantic_decision.tier in (RouteTier.HIGH, RouteTier.MEDIUM)
+                and semantic_decision.validation.is_valid
+                and semantic_decision.api_payload is not None
+            )
+        )
+
+        t_intent_start = time.perf_counter()
+        if use_semantic_hybrid and semantic_decision is not None and semantic_decision.api_payload is not None:
+            # Semantic Hybrid Fast Path (Bypasses LLM)
+            intent = semantic_decision.intent
+            entities = semantic_decision.api_payload
+            source = "semantic_hybrid"
+            llm_status = "bypassed"
+            debug_info = {
+                "source": "semantic_hybrid",
+                "llm_status": "bypassed",
+                "tier": semantic_decision.tier.value,
+                "confidence": semantic_decision.confidence,
+                "semantic": semantic_decision.to_dict(),
+            }
+        elif routing_mode in ("hybrid", "semantic_first") and semantic_decision and semantic_decision.tier == RouteTier.AMBIGUOUS:
+            # Ambiguous query: ask user for clarification
+            reply = semantic_decision.clarification_prompt or "Could you please clarify your request?"
+            total_duration = time.perf_counter() - t_chat_start
+            return ChatMessageResponse(
+                reply=reply,
+                intent="ambiguous_query",
+                source="semantic_hybrid",
+                llm_status="bypassed",
+                debug={
+                    "source": "semantic_hybrid",
+                    "mode": "ambiguous_clarification",
+                    "semantic": semantic_decision.to_dict(),
+                    "timings": {
+                        "total_chat_time": round(total_duration, 4),
+                        "semantic_pipeline_time": round(semantic_pipeline_time, 4),
+                    }
+                },
+                entities={},
+                data=None,
+                download_url=None,
+                query_payload=None
+            )
+        else:
+            # Legacy Path (Shadow mode or fallback)
+            try:
+                extraction = await intent_detector.detect(
+                    message=request.message,
+                    history=[h.model_dump() for h in request.history[-3:]],
+                    session_id=session_id
+                )
+            except IntentDetectorError as ide:
+                log_error(session_id, "INTENT_DETECTION_ERROR", str(ide))
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Intent detection service error: {str(ide)}"
+                )
+
+            intent = extraction.get("intent", "unknown")
+            entities = extraction.get("entities", {})
+            source = extraction.get("source", "llm")
+            llm_status = extraction.get("llm_status", "success")
+            debug_info = extraction.get("debug", {
+                "source": source,
+                "llm_status": llm_status
+            })
+
+            # Record shadow comparison for telemetry
+            if semantic_decision:
+                debug_info["semantic_shadow"] = semantic_decision.to_dict()
+                logger.info(
+                    "Semantic Shadow Mode | session=%s | legacy_intent=%s vs semantic_intent=%s (conf=%.4f, tier=%s, latency=%.2fms)",
+                    session_id, intent, semantic_decision.intent, semantic_decision.confidence,
+                    semantic_decision.tier.value, semantic_decision.timings.get("total_routing_ms", 0.0)
+                )
+
+        intent_detection_time = time.perf_counter() - t_intent_start
 
         # If LLM classified intent as unknown/unrecognized, raise or return generic response
         if intent == "unknown":
@@ -315,6 +392,14 @@ async def chat_endpoint(
             )
         internal_api_time = time.perf_counter() - t_api_start
 
+        # Post-aggregation for Top-N combined analytics
+        post_agg = entities.get("_post_aggregation") if isinstance(entities, dict) else None
+        if (post_agg and post_agg.get("operation") == "top_n_sum") or (intent == "top_n_combined"):
+            if isinstance(api_data, list):
+                dim = (post_agg.get("parameters", {}).get("dimension") if post_agg else None) or (entities.get("groupBy", ["branch"])[0] if isinstance(entities.get("groupBy"), list) and entities["groupBy"] else "branch")
+                lim = (post_agg.get("parameters", {}).get("limit") if post_agg else None) or 5
+                api_data = execute_top_n_combined(api_data, dimension=dim, limit=lim)
+
         # 3. Handle Excel Export if record list is returned
         download_url: Optional[str] = None
         records = []
@@ -380,13 +465,13 @@ async def chat_endpoint(
         total_chat_time = time.perf_counter() - t_chat_start
         debug_info["timings"] = {
             "query_preprocessing_time": round(query_preprocessing_time, 4),
+            "semantic_pipeline_time": round(semantic_pipeline_time, 4),
             "intent_detection_time": round(intent_detection_time, 4),
             "internal_api_time": round(internal_api_time, 4),
             "response_generation_time": round(response_generation_time, 4),
             "total_chat_time": round(total_chat_time, 4)
         }
 
-        from app.utils.logger import logger
         logger.info(
             "Chat Request Completed | session=%s | total_time=%.3fs | prep=%.3fs | intent=%.3fs (source=%s) | api=%.3fs | resp=%.3fs",
             session_id, total_chat_time, query_preprocessing_time, intent_detection_time, source, internal_api_time, response_generation_time

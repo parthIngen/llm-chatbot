@@ -429,22 +429,22 @@ def extract_single_shipment_lookup(text: str) -> Optional[str]:
     Returns the shipment number / trip ID string if detected, else None.
     """
     text_l = text.lower()
-    # 1. Prefix: e.g. "shipment 12543311", "shipment no 12543311", "trip id 12543311", "trip no 12543311"
-    m = re.search(r'\b(?:shipment\s*(?:no|number|id)?|trip\s*(?:id|no|number))\s*[:#]?\s*([A-Za-z0-9_-]{5,25})\b', text_l)
+    # 1. Prefix: e.g. "shipment 12543311", "consignment 12543311", "trip id 12543311", "trip no 12543311"
+    m = re.search(r'\b(?:shipment\s*(?:no|number|id)?|consignment\s*(?:no|number|id)?|docket\s*(?:no|number|id)?|awb\s*(?:no|number|id)?|trip\s*(?:id|no|number))\s*[:#]?\s*([A-Za-z0-9_-]{5,25})\b', text_l)
     if m:
         val = m.group(1).strip()
         if bool(re.search(r'\d{3,}', val)) and val not in ("report", "details", "information", "summary", "status"):
             return val
 
     # 2. Suffix: e.g. "12543311 trip id", "12543311 shipment number", "12543311 shipment"
-    m = re.search(r'\b([A-Za-z0-9_-]{5,25})\s*[:#-]?\s*(?:trip\s*(?:id|no|number)|shipment\s*(?:no|number|id)?)\b', text_l)
+    m = re.search(r'\b([A-Za-z0-9_-]{5,25})\s*[:#-]?\s*(?:trip\s*(?:id|no|number)|shipment\s*(?:no|number|id)?|consignment\s*(?:no|number|id)?|docket\s*(?:no|number|id)?)\b', text_l)
     if m:
         val = m.group(1).strip()
         if bool(re.search(r'\d{3,}', val)) and val not in ("report", "details", "information", "summary", "status"):
             return val
 
     # 3. Fallback: query has words like report/details/info and mentions shipment or trip id with a standalone 6-15 digit number
-    if bool(re.search(r'\b(?:report|details|info|information|summary)\b', text_l)) and bool(re.search(r'\b(?:shipment|trip\s*id)\b', text_l)):
+    if bool(re.search(r'\b(?:report|details|info|information|summary|status)\b', text_l)) and bool(re.search(r'\b(?:shipment|consignment|docket|trip\s*id)\b', text_l)):
         m = re.search(r'\b(\d{6,15})\b', text_l)
         if m:
             return m.group(1).strip()
@@ -836,13 +836,13 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     ):
         return None
 
-    # 2. Single transporter with 'transporter' keyword
-    single_pat = r'\btransporters?\s+(?:is\s+|as\s+|named\s+|called\s+|[:\-=]+\s*)?([A-Za-z0-9&._\-()]+(?:\s+[A-Za-z0-9&._\-()]+)*)'
+    # 2. Single transporter with 'transporter' or 'carrier' keyword
+    single_pat = r'\b(?:transporters?|carriers?|contractors?)\s+(?:is\s+|as\s+|named\s+|called\s+|[:\-=]+\s*)?([A-Za-z0-9&._\-()]+(?:\s+[A-Za-z0-9&._\-()]+)*)'
     m = re.search(single_pat, text, re.IGNORECASE)
     if m:
         candidate = m.group(1).strip()
         candidate = re.sub(r'^(?:used\s+by|belonging\s+to|of)\s+', '', candidate, flags=re.IGNORECASE).strip()
-        parts = re.split(r'\s+(?:in|for|from|during|between|with|having|on|where|whose|dated?)\b', candidate, flags=re.IGNORECASE)
+        parts = re.split(r'\s+(?:in|for|from|during|between|with|having|on|where|whose|dated?|across|throughout)\b', candidate, flags=re.IGNORECASE)
         candidate = parts[0].strip(".,;: \t\r\n-–—?")
         candidate = re.sub(r'\s+(?:combined|together)\b', '', candidate, flags=re.IGNORECASE).strip(".,;: \t\r\n-–—?")
         month_names = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
@@ -856,7 +856,7 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     m_op = re.search(op_pat, text, re.IGNORECASE)
     if m_op:
         cand = m_op.group(1).strip(' ?.,')
-        cand = re.sub(r'\s+(?:in|for|from|during|between|with|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', cand, flags=re.IGNORECASE).strip()
+        cand = re.sub(r'\s+(?:in|for|from|during|between|with|on|across|throughout)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', cand, flags=re.IGNORECASE).strip()
         cand = re.sub(r'\s+(?:combined|together)\b', '', cand, flags=re.IGNORECASE).strip(' ?.,')
         cand_words = set(cand.lower().split())
         month_names = {'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec'}
@@ -1083,11 +1083,16 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
 
     # Check for withoutanygps:
     # "Trip without any Device or GPS and Fixed Elock and Portable Elock August 2026", "without any device", "trips without any device"
-    if not re.search(r'\b(?:no|without)\s+(?:any\s+)?gps\b', msg_l) and bool(
-        re.search(r'\bwithout\s+any\s+(?:device|gps\s+and\s+fixed\s+e?lock\s+and\s+portable\s+e?lock)\b', msg_l)
-        or (re.search(r'\bwithout\s+(?:any\s+)?devices?\b', msg_l) and not re.search(r'\bgps\b', msg_l))
-        or (re.search(r'\bno\s+(?:any\s+)?devices?\b', msg_l) and not re.search(r'\bgps\b', msg_l))
-    ):
+    has_any_device_negation = bool(
+        re.search(
+            r'\b(?:without(?:\s+any)?|no|had\s+no|have\s+no|has\s+no|didn[\'’]?t\s+have|did\s+not\s+have'
+            r'|doesn[\'’]?t\s+have|does\s+not\s+have|don[\'’]?t\s+have|do\s+not\s+have'
+            r'|missing|lacked|lacking|not\s+having|excluding|except)\s+(?:any\s+)?(?:tracking\s+)?devices?(?:\s+(?:or|and)\s+gps)?\b',
+            msg_l
+        )
+        or re.search(r'\bwithout\s+any\s+(?:device|gps\s+and\s+fixed\s+e?lock\s+and\s+portable\s+e?lock)\b', msg_l)
+    )
+    if has_any_device_negation and not (re.search(r'\b(?:no|without|missing|lacked|didn[\'’]?t\s+have)\s+(?:a\s+)?(?:fixed[\s-]*)?gps\b', msg_l) and not re.search(r'\bdevices?\b', msg_l)):
         return {
             "analytics_type": "withoutanygps",
             "device_filters": []
@@ -1295,40 +1300,58 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
         return None
 
     # Single device categories
-    without_match = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', msg_l)
+    without_neg_prefix = (
+        r'\b(?:without(?:\s+any)?|excluding|except|no|had\s+no|have\s+no|has\s+no'
+        r'|didn[\'’]?t\s+have|did\s+not\s+have|doesn[\'’]?t\s+have|does\s+not\s+have'
+        r'|don[\'’]?t\s+have|do\s+not\s+have|missing|lacked|lacking|not\s+having'
+        r'|not\s+(?:installed|equipped|fitted)|uninstalled|absent)\b'
+    )
+    without_match = re.search(rf'{without_neg_prefix}\s*(.*)', msg_l)
     without_text = without_match.group(1) if without_match else ""
 
     without_fixed_elock = (
         bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text))
-        or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
-        or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bportab?le\b', without_text)))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
+        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bportab?le\b', without_text)))
     )
     without_gps = (
         bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text))
-        or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_l))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_l))
     )
     without_portable = (
         bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text))
-        or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?portab?le\b', msg_l))
-        or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bfixed\b', without_text)))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?portab?le\b', msg_l))
+        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bfixed\b', without_text)))
     )
 
-    pos_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', msg_l) if without_match else msg_l
+    pos_text = re.sub(rf'{without_neg_prefix}.*', '', msg_l) if without_match else msg_l
 
     has_portable = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\s+gps\b|\bportab?le\b', pos_text)) and not without_portable
     has_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_text)) and not without_fixed_elock
     has_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps|fixed\s+device)\b', pos_text)) and not has_portable and not has_fixed_elock and not without_gps
 
+    is_inactive = bool(
+        re.search(r'\b(?:inactive|no\s+connectivity|without\s+connectivity|lost\s+connectivity|zero\s+connectivity|lacking\s+connectivity)\b', msg_l)
+    )
     is_na = bool(
-        re.search(r'\b(?:na|not\s+available|notavailable)\b', msg_l)
+        re.search(r'\b(?:na|n/a|not\s+available|notavailable|absent)\b', msg_l)
         or re.search(r'\b(?:no|without)\s+(?:any\s+)?gps\b', msg_l)
         or re.search(r'\bhad\s+no\s+(?:any\s+)?gps\b', msg_l)
         or re.search(r'\bnon[\s\-_]*gps\b', msg_l)
         or re.search(r'\bnon\s+gps\b', msg_l)
         or re.search(r'\bnogps\b', msg_l)
-    )
-    is_inactive = bool(
-        re.search(r'\b(?:inactive|no\s+connectivity|without\s+connectivity|lost\s+connectivity|zero\s+connectivity|lacking\s+connectivity)\b', msg_l)
+        or (
+            not is_inactive
+            and bool(
+                re.search(
+                    r"\b(?:didn['’]?t\s+have|did\s+not\s+have|doesn['’]?t\s+have|does\s+not\s+have"
+                    r"|don['’]?t\s+have|do\s+not\s+have|had\s+no|have\s+no|has\s+no"
+                    r"|missing|lacked|lacking|not\s+installed|not\s+equipped|not\s+fitted"
+                    r"|without(?:\s+any)?)\b",
+                    msg_l,
+                )
+            )
+        )
     )
     is_active = (
         bool(
@@ -1347,15 +1370,15 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
         return None
 
     # --- PORTABLE E-LOCK ---
-    if has_portable:
-        if is_only_or_single:
+    if has_portable or (without_portable and not has_gps and not has_fixed_elock):
+        if is_only_or_single and not without_portable:
             if is_inactive:
                 return {"analytics_type": "portableelockonly", "device_filters": [{"field": "PortableELock", "operator": "eq", "value": "inactive"}]}
             elif is_active:
                 return {"analytics_type": "portableelockonly", "device_filters": [{"field": "PortableELock", "operator": "eq", "value": "active"}]}
             else:
                 return {"analytics_type": "portablelockonly", "device_filters": []}
-        elif is_na:
+        elif is_na or without_portable:
             return {"analytics_type": "portablelockna", "device_filters": []}
         else:
             if is_inactive:
@@ -1366,15 +1389,15 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
                 return {"analytics_type": "portablelock", "device_filters": []}
 
     # --- FIXED E-LOCK ---
-    if has_fixed_elock:
-        if is_only_or_single:
+    if has_fixed_elock or (without_fixed_elock and not has_gps and not has_portable):
+        if is_only_or_single and not without_fixed_elock:
             if is_inactive:
                 return {"analytics_type": "fixedelockonly", "device_filters": [{"field": "FixedELock", "operator": "eq", "value": "inactive"}]}
             elif is_active:
                 return {"analytics_type": "fixedelockonly", "device_filters": [{"field": "FixedELock", "operator": "eq", "value": "active"}]}
             else:
                 return {"analytics_type": "fixedlockonly", "device_filters": []}
-        elif is_na:
+        elif is_na or without_fixed_elock:
             return {"analytics_type": "fixedlockna", "device_filters": []}
         else:
             if is_inactive:
@@ -1385,8 +1408,8 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
                 return {"analytics_type": "fixedlock", "device_filters": []}
 
     # --- GPS / FIXED GPS ---
-    if has_gps:
-        if is_na:
+    if has_gps or (without_gps and not has_fixed_elock and not has_portable):
+        if is_na or without_gps:
             return {"analytics_type": "gpsna", "device_filters": []}
         if is_only_or_single:
             if is_inactive:
@@ -3216,7 +3239,7 @@ class IntentDetector:
                     has_device_inactive = bool(
                         re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', msg_lower)
                         or (detect_device_analytics(message) and any(
-                            f.get("value") == "inactive" for f in (detect_device_analytics(message).get("device_filters") or [])
+                            f.get("value") == "inactive" for f in ((detect_device_analytics(message) or {}).get("device_filters") or [])
                         ))
                     )
                     if not explicit_inactive_trip and has_device_inactive:
@@ -3877,7 +3900,11 @@ class IntentDetector:
                 query_payload.update(reordered)
             elif detect_device_analytics(message) and not (target_vendor or extract_device_vendor(msg_lower)):
                 _device_analytics = detect_device_analytics(message)
-                query_payload["analytics"] = [{"type": _device_analytics["analytics_type"]}]
+                if _device_analytics is not None:
+                    query_payload["analytics"] = [{"type": _device_analytics["analytics_type"]}]
+                    if _device_analytics.get("device_filters"):
+                        for df in _device_analytics["device_filters"]:
+                            query_payload["filters"].append(df)
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") in [
@@ -5664,7 +5691,7 @@ class IntentDetector:
             # Fallback structure
             fb_single_shipment = extract_single_shipment_lookup(message)
             if fb_single_shipment:
-                fallback_payload = {
+                fallback_payload: Dict[str, Any] = {
                     "entity": "trip",
                     "operation": "find",
                     "filters": [
@@ -5715,7 +5742,7 @@ class IntentDetector:
                 if end_date:
                     filters.append({"field": "runDate", "operator": "lte", "value": end_date})
                 filters.append({"field": fb_top_vendors["vendor_field"], "operator": "eq", "value": "existing"})
-                fallback_payload = {
+                fallback_payload: Dict[str, Any] = {
                     "entity": "trip",
                     "operation": "count",
                     "analytics": [
@@ -5754,16 +5781,17 @@ class IntentDetector:
                     }
                 }
 
-            fallback_payload = {
+            fb_initial_filters: List[Dict[str, Any]] = [
+                {
+                    "field": "groupId",
+                    "operator": "eq",
+                    "value": "0041"
+                }
+            ]
+            fallback_payload: Dict[str, Any] = {
                 "entity": "trip",
                 "operation": "count",
-                "filters": [
-                    {
-                        "field": "groupId",
-                        "operator": "eq",
-                        "value": "0041"
-                    }
-                ],
+                "filters": fb_initial_filters,
                 "select": []
             }
             fb_target_vendor = None
@@ -5916,7 +5944,7 @@ class IntentDetector:
             if fb_has_no_transporter:
                 transporter_field_name = "transporter"
                 has_fb_transporter_flt = False
-                for f in fallback_payload["filters"]:
+                for f in fallback_payload.get("filters", []):
                     if isinstance(f, dict) and f.get("field") in ["transporter", "Transporter"]:
                         f["field"] = transporter_field_name
                         f["operator"] = "eq"
@@ -5924,7 +5952,7 @@ class IntentDetector:
                         has_fb_transporter_flt = True
                         break
                 if not has_fb_transporter_flt:
-                    fallback_payload["filters"].append({
+                    fallback_payload.setdefault("filters", []).append({
                         "field": transporter_field_name,
                         "operator": "eq",
                         "value": "na"
@@ -5933,7 +5961,7 @@ class IntentDetector:
                 transporter_field_name = "transporter"
                 fb_trans_op = "in" if isinstance(fb_specific_transporter, list) else "eq"
                 has_fb_transporter_flt = False
-                for f in fallback_payload["filters"]:
+                for f in fallback_payload.get("filters", []):
                     if isinstance(f, dict) and f.get("field") in ["transporter", "Transporter"]:
                         f["field"] = transporter_field_name
                         f["operator"] = fb_trans_op
@@ -5941,7 +5969,7 @@ class IntentDetector:
                         has_fb_transporter_flt = True
                         break
                 if not has_fb_transporter_flt:
-                    fallback_payload["filters"].append({
+                    fallback_payload.setdefault("filters", []).append({
                         "field": transporter_field_name,
                         "operator": fb_trans_op,
                         "value": fb_specific_transporter
@@ -6134,7 +6162,7 @@ class IntentDetector:
                         has_device_inactive = bool(
                             re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', msg_lower)
                             or (detect_device_analytics(message) and any(
-                                f.get("value") == "inactive" for f in (detect_device_analytics(message).get("device_filters") or [])
+                                f.get("value") == "inactive" for f in ((detect_device_analytics(message) or {}).get("device_filters") or [])
                             ))
                         )
                         if not explicit_inactive_trip and has_device_inactive:
@@ -6598,7 +6626,11 @@ class IntentDetector:
                 fallback_payload.update(reordered)
             elif detect_device_analytics(message) and not (fb_target_vendor or extract_device_vendor(msg_lower)):
                 fb_device_analytics = detect_device_analytics(message)
-                fallback_payload["analytics"] = [{"type": fb_device_analytics["analytics_type"]}]
+                if fb_device_analytics is not None:
+                    fallback_payload["analytics"] = [{"type": fb_device_analytics["analytics_type"]}]
+                    if fb_device_analytics.get("device_filters"):
+                        for df in fb_device_analytics["device_filters"]:
+                            fallback_payload["filters"].append(df)
                 fallback_payload["filters"] = [
                     f for f in fallback_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") in [
@@ -7506,7 +7538,7 @@ class IntentDetector:
                     ]
 
                 fb_has_vendor = False
-                for f in fallback_payload["filters"]:
+                for f in fallback_payload.get("filters", []):
                     if isinstance(f, dict) and f.get("field") in ["vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"]:
                         fb_has_vendor = True
                         f["field"] = fb_vendor_field
@@ -7514,7 +7546,7 @@ class IntentDetector:
                         f["operator"] = fb_op
                         break
                 if not fb_has_vendor:
-                    fallback_payload["filters"].append({
+                    fallback_payload.setdefault("filters", []).append({
                         "field": fb_vendor_field,
                         "operator": fb_op,
                         "value": fb_canonical_vendor
@@ -7526,14 +7558,14 @@ class IntentDetector:
                     gps_status_val = "inactive" if has_gps_inactive else ("active" if has_gps_active else None)
                     if gps_status_val:
                         has_gps_f = False
-                        for f in fallback_payload["filters"]:
+                        for f in fallback_payload.get("filters", []):
                             if isinstance(f, dict) and f.get("field") == "gps":
                                 f["value"] = gps_status_val
                                 f["operator"] = "eq"
                                 has_gps_f = True
                                 break
                         if not has_gps_f:
-                            fallback_payload["filters"].append({
+                            fallback_payload.setdefault("filters", []).append({
                                 "field": "gps",
                                 "operator": "eq",
                                 "value": gps_status_val
@@ -7977,7 +8009,9 @@ class IntentDetector:
                     return 20
 
                 if not (fb_is_fixed_portable_elock_combo or fb_is_transporter_unique_vehicles_query or fb_is_vendor_running_query):
-                    fallback_payload["filters"].sort(key=_fb_route_filter_sort_key)
+                    fb_filters = fallback_payload.get("filters")
+                    if isinstance(fb_filters, list):
+                        fb_filters.sort(key=_fb_route_filter_sort_key)
 
             # --- Priority Fallback Post-Processing ---
             if fb_is_priority_vs_query:

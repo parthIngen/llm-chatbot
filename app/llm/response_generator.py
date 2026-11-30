@@ -1404,7 +1404,13 @@ class ResponseGenerator:
                         top_n_info = (dim_candidate, limit)
                         break
 
-        if top_n_info and isinstance(api_data, list) and len(api_data) > 0:
+        is_dict_combined = isinstance(api_data, dict) and "combined_total" in api_data and "groups" in api_data
+        if not top_n_info and is_dict_combined:
+            target_field = api_data.get("dimension", "branch")
+            limit = api_data.get("limit", 5)
+            top_n_info = (target_field, limit)
+
+        if top_n_info and (is_dict_combined or (isinstance(api_data, list) and len(api_data) > 0)):
             target_field, limit = top_n_info
             FIELD_META = {
                 "branch": ("Branch", "🏢"),
@@ -1422,35 +1428,38 @@ class ResponseGenerator:
             col_label, icon = FIELD_META.get(target_field, (target_field.capitalize(), "📊"))
 
             rows = []
-            for r in api_data:
-                if not isinstance(r, dict):
-                    continue
-                name_val = None
-                for k, v in r.items():
-                    if k.lower() == target_field.lower():
-                        name_val = v
-                        break
-                if name_val is None:
-                    if target_field == "vehicleNo":
-                        name_val = r.get("vehicleNo") or r.get("VehicleNo") or r.get("vehicleno") or r.get("vehicle")
-                    elif target_field == "Route":
-                        name_val = r.get("Route") or r.get("route") or r.get("RouteName") or r.get("routeName")
-                    elif target_field == "shipmentMethod":
-                        name_val = r.get("shipmentMethod") or r.get("shipment_method")
-                    else:
-                        for k, v in r.items():
-                            if k.lower() not in ("totaltrip", "totaltrips", "count", "trip_count", "shipments", "shipmentno", "_id", "id"):
-                                name_val = v
-                                break
-                if not name_val or str(name_val).strip().lower() in ("", "none", "null", "n/a", "na", "undefined"):
-                    continue
+            if is_dict_combined:
+                rows = [(str(g.get("name", "")).strip(), int(g.get("count", 0))) for g in api_data.get("groups", [])]
+            else:
+                for r in api_data:
+                    if not isinstance(r, dict):
+                        continue
+                    name_val = None
+                    for k, v in r.items():
+                        if k.lower() == target_field.lower():
+                            name_val = v
+                            break
+                    if name_val is None:
+                        if target_field == "vehicleNo":
+                            name_val = r.get("vehicleNo") or r.get("VehicleNo") or r.get("vehicleno") or r.get("vehicle")
+                        elif target_field == "Route":
+                            name_val = r.get("Route") or r.get("route") or r.get("RouteName") or r.get("routeName")
+                        elif target_field == "shipmentMethod":
+                            name_val = r.get("shipmentMethod") or r.get("shipment_method")
+                        else:
+                            for k, v in r.items():
+                                if k.lower() not in ("totaltrip", "totaltrips", "count", "trip_count", "shipments", "shipmentno", "_id", "id"):
+                                    name_val = v
+                                    break
+                    if not name_val or str(name_val).strip().lower() in ("", "none", "null", "n/a", "na", "undefined"):
+                        continue
 
-                cnt_val = r.get("TotalTrip") or r.get("totaltrip") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or r.get("shipments") or 0
-                try:
-                    cnt = int(cnt_val)
-                except (ValueError, TypeError):
-                    cnt = 0
-                rows.append((str(name_val).strip(), cnt))
+                    cnt_val = r.get("TotalTrip") or r.get("totaltrip") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or r.get("shipments") or 0
+                    try:
+                        cnt = int(cnt_val)
+                    except (ValueError, TypeError):
+                        cnt = 0
+                    rows.append((str(name_val).strip(), cnt))
 
             rows.sort(key=lambda x: x[1], reverse=True)
             rows = rows[:limit]
@@ -1492,8 +1501,8 @@ class ResponseGenerator:
             )
 
             display_rows = rows[:limit]
-            total_trips_sum = sum(cnt for _, cnt in display_rows)
-            is_combined = bool(re.search(r'\b(?:combined|together)\b', message.lower() if message else ""))
+            total_trips_sum = int(api_data.get("combined_total", sum(cnt for _, cnt in display_rows))) if is_dict_combined else sum(cnt for _, cnt in display_rows)
+            is_combined = is_dict_combined or bool(re.search(r'\b(?:combined|together)\b', message.lower() if message else ""))
 
             if is_comparison:
                 date_part = f" in {date_str}" if date_str else ""
