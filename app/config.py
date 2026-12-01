@@ -29,8 +29,9 @@ class Settings(BaseSettings):
     # Groq Settings (Remote Cloud API)
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "qwen/qwen3.8-27b"
-    GROQ_MAX_TOKENS: int = 1500
+    GROQ_MAX_TOKENS: int = 300
     GROQ_TEMPERATURE: float = 0.2
+    INTENT_MAX_TOKENS: int = 300
 
     # Operation specific token limits and performance settings
     INTENT_MAX_TOKENS: int = 512
@@ -50,6 +51,14 @@ class Settings(BaseSettings):
     # Application settings
     APP_NAME: str = "AI Chatbot Backend"
     DEBUG: bool = False
+
+    # Request & File Logging Settings
+    ENABLE_REQUEST_LOGGING: bool = True
+    ENABLE_FILE_APP_LOGGING: bool = True
+    LOG_DIR: str = "logs"
+    LOG_RETENTION_DAYS: int = 14
+    LOG_FULL_API_DATA: bool = False
+    LOG_API_SAMPLE_SIZE: int = 5
 
     # Semantic Query Understanding Settings
     SEMANTIC_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"

@@ -5798,6 +5798,9 @@ class IntentDetector:
             fb_dev_vendor_match = None
             fb_is_vendor_running_query = False
             fb_is_past_running = False
+            fb_is_include_cancelled = False
+            fb_is_active_vehicle_query = False
+            fb_single_route_category = None
 
             if re.search(r'\b3rd[\s-]party\b|\bthird[\s-]party\b', msg_lower):
                 fb_target_vendor = "ThirdParty"
@@ -5891,6 +5894,56 @@ class IntentDetector:
                 or (re.search(r'\bnetwork\b', msg_lower) and re.search(r'\blocal\b', msg_lower))
             ))
             )
+
+            def _fb_device_analytics_sort_key(flt):
+                if not isinstance(flt, dict):
+                    return 99
+                fld = flt.get("field")
+                if fb_single_route_category:
+                    if fld == "tripStatus":
+                        return 1
+                    if fld == "groupId":
+                        return 2
+                    if fld == "runDate":
+                        return 3 if flt.get("operator") == "gte" else 4
+                    if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
+                        return 5
+                    if fld == "routeCategory":
+                        return 6
+                    if fld == "shipmentMethod":
+                        return 7
+                    return 10
+                if fld == "groupId":
+                    return 1
+                if fld == "tripStatus":
+                    return 2
+                if fld in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
+                    return 3
+                if fb_is_across_trip_types:
+                    if fld == "runDate":
+                        return 4 if flt.get("operator") == "gte" else 5
+                    if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
+                        return 6
+                else:
+                    if fld in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
+                        return 3
+                    if fld == "runDate":
+                        return 4 if flt.get("operator") == "gte" else 5
+                    if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
+                        return 6
+                if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance") and flt.get("operator") == "gte":
+                    return 5.1
+                if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance") and flt.get("operator") == "lte":
+                    return 5.2
+                if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance"):
+                    return 5.3
+                if fld in ("area", "branch"):
+                    return 5.4
+                if fld == "shipmentMethod":
+                    return 7
+                if str(fld).lower() in ("atd", "ata"):
+                    return 8
+                return 9
             fb_multi_device_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_lower))
             fb_multi_device_fixed = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', msg_lower))
             fb_multi_device_portable = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', msg_lower))
@@ -6704,56 +6757,6 @@ class IntentDetector:
                     fallback_payload["select"] = []
                     fallback_payload.pop("groupBy", None)
                     fallback_payload.pop("metrics", None)
-
-                def _fb_device_analytics_sort_key(flt):
-                    if not isinstance(flt, dict):
-                        return 99
-                    fld = flt.get("field")
-                    if fb_single_route_category:
-                        if fld == "tripStatus":
-                            return 1
-                        if fld == "groupId":
-                            return 2
-                        if fld == "runDate":
-                            return 3 if flt.get("operator") == "gte" else 4
-                        if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
-                            return 5
-                        if fld == "routeCategory":
-                            return 6
-                        if fld == "shipmentMethod":
-                            return 7
-                        return 10
-                    if fld == "groupId":
-                        return 1
-                    if fld == "tripStatus":
-                        return 2
-                    if fld in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
-                        return 3
-                    if fb_is_across_trip_types:
-                        if fld == "runDate":
-                            return 4 if flt.get("operator") == "gte" else 5
-                        if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
-                            return 6
-                    else:
-                        if fld in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
-                            return 3
-                        if fld == "runDate":
-                            return 4 if flt.get("operator") == "gte" else 5
-                        if fld in ("fixed-gps-status", "fixed-elock-status", "portable-elock-status", "GPS", "FixedELock", "PortableELock"):
-                            return 6
-                    if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance") and flt.get("operator") == "gte":
-                        return 5.1
-                    if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance") and flt.get("operator") == "lte":
-                        return 5.2
-                    if fld in ("fixedGpsDistanceKm", "fixedLockDistanceKm", "portableLockDistanceKm", "tripDistance"):
-                        return 5.3
-                    if fld in ("area", "branch"):
-                        return 5.4
-                    if fld == "shipmentMethod":
-                        return 7
-                    if str(fld).lower() in ("atd", "ata"):
-                        return 8
-                    return 9
 
                 fallback_payload["filters"].sort(key=_fb_device_analytics_sort_key)
                 reordered = {}

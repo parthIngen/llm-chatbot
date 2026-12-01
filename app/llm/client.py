@@ -5,6 +5,7 @@ import asyncio
 from typing import Any, Dict, Optional
 from app.config import settings
 from app.utils.logger import log_error, logger
+from app.utils.request_logger import get_current_trace
 
 class LLMClientError(Exception):
     """Exception raised for LLM communication errors."""
@@ -152,6 +153,15 @@ class LLMClient:
             "Local LLM Fallback Call Finished | model=%s | duration=%.3fs | response_chars=%d",
             model, call_duration, len(content)
         )
+        trace = get_current_trace()
+        if trace is not None:
+            trace.record_llm_call(
+                provider="ollama",
+                model=model,
+                duration_ms=call_duration * 1000.0,
+                fallback_to_local=True,
+                status="success",
+            )
         return content
 
     async def generate(
@@ -326,6 +336,15 @@ class LLMClient:
                     system_len, prompt_len, total_prompt_chars,
                     resp_len, usage, ollama_metrics or "N/A"
                 )
+                trace = get_current_trace()
+                if trace is not None:
+                    trace.record_llm_call(
+                        provider=self.provider,
+                        model=self.model,
+                        duration_ms=call_duration * 1000.0,
+                        fallback_to_local=False,
+                        status="success",
+                    )
 
                 return content
 

@@ -17,7 +17,8 @@ from app.llm.intent_detector import (
 from app.llm.response_generator import ResponseGenerator
 from app.tools.router import ToolRouter, UnsupportedIntentError
 from app.services.excel_service import generate_trips_excel, EXPORTS_DIR
-from app.utils.logger import log_request_received, log_error, logger
+from app.utils.logger import log_request_received, log_error, logger, set_request_context, reset_request_context
+from app.utils.request_logger import get_current_trace
 from app.llm.client import LLMRateLimitError
 from app.nlp.routing_engine import get_routing_engine, RouteTier
 from app.query_builder.query_normalizer import execute_top_n_combined
@@ -88,6 +89,25 @@ async def download_file(filename: str):
         filename=safe_filename
     )
 
+def _record_chat_response(
+    resp: ChatMessageResponse,
+    record_count: Optional[int] = None,
+) -> ChatMessageResponse:
+    trace = get_current_trace()
+    if trace is not None:
+        trace.intent = resp.intent
+        trace.source = resp.source
+        trace.llm_status = resp.llm_status
+        trace.entities = resp.entities
+        trace.query_payload = resp.query_payload
+        trace.reply = resp.reply
+        trace.download_url = resp.download_url
+        trace.debug = resp.debug
+        trace.record_count = record_count
+        trace.api_data = resp.data
+    return resp
+
+
 @router.post("/chat", response_model=ChatMessageResponse)
 async def chat_endpoint(
     http_request: Request,
@@ -97,6 +117,12 @@ async def chat_endpoint(
     response_generator: ResponseGenerator = Depends(get_response_generator)
 ):
     t_chat_start = time.perf_counter()
+    session_tokens = set_request_context(session_id=request.session_id)
+    trace = get_current_trace()
+    if trace is not None:
+        trace.session_id = request.session_id
+        trace.message = request.message
+        trace.history_count = len(request.history)
     try:
         session_id = request.session_id
         log_request_received(session_id, request.message)
@@ -106,7 +132,7 @@ async def chat_endpoint(
         if is_greeting(request.message):
             reply = "I am Secutrak AI chatbot ,I am here to resolve your queries kindly ask me question about trips,"
             total_duration = time.perf_counter() - t_chat_start
-            return ChatMessageResponse(
+            return _record_chat_response(ChatMessageResponse(
                 reply=reply,
                 intent="greeting",
                 source="rule",
@@ -124,7 +150,7 @@ async def chat_endpoint(
                 data=None,
                 download_url=None,
                 query_payload=None
-            )
+            ))
 
         # Check if message asks whether cancelled trips were included
         if is_included_cancel_trips_query(request.message):
@@ -153,7 +179,7 @@ async def chat_endpoint(
 
             reply = "no" if has_valid else "yes"
             total_duration = time.perf_counter() - t_chat_start
-            return ChatMessageResponse(
+            return _record_chat_response(ChatMessageResponse(
                 reply=reply,
                 intent="cancel_trips_check",
                 source="rule",
@@ -171,7 +197,7 @@ async def chat_endpoint(
                 data=None,
                 download_url=None,
                 query_payload=None
-            )
+            ))
         
         query_preprocessing_time = time.perf_counter() - t_prep_start
 
@@ -220,7 +246,7 @@ async def chat_endpoint(
             # Ambiguous query: ask user for clarification
             reply = semantic_decision.clarification_prompt or "Could you please clarify your request?"
             total_duration = time.perf_counter() - t_chat_start
-            return ChatMessageResponse(
+            return _record_chat_response(ChatMessageResponse(
                 reply=reply,
                 intent="ambiguous_query",
                 source="semantic_hybrid",
@@ -238,7 +264,7 @@ async def chat_endpoint(
                 data=None,
                 download_url=None,
                 query_payload=None
-            )
+            ))
         else:
             # Legacy Path (Shadow mode or fallback)
             try:
@@ -249,6 +275,8 @@ async def chat_endpoint(
                 )
             except IntentDetectorError as ide:
                 log_error(session_id, "INTENT_DETECTION_ERROR", str(ide))
+                if trace is not None:
+                    trace.record_exception(ide, include_traceback=False)
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail=f"Intent detection service error: {str(ide)}"
@@ -277,7 +305,7 @@ async def chat_endpoint(
         # If LLM classified intent as unknown/unrecognized, raise or return generic response
         if intent == "unknown":
             reply = "I'm sorry, I could not understand your request. Could you please rephrase it?"
-            return ChatMessageResponse(
+            return _record_chat_response(ChatMessageResponse(
                 reply=reply,
                 intent=intent,
                 source=source,
@@ -287,7 +315,7 @@ async def chat_endpoint(
                 data=None,
                 download_url=None,
                 query_payload=entities if entities else None
-            )
+            ))
 
         # Check if we should ask for clarification between closed/completed and current running trips
         if intent == "trip_report" and should_ask_running_trips_clarification(request.message):
@@ -300,7 +328,7 @@ async def chat_endpoint(
 
             if not is_answering_clarification:
                 reply = "Are you asking about closed and completed or current running (unclosed trips) trips?"
-                return ChatMessageResponse(
+                return _record_chat_response(ChatMessageResponse(
                     reply=reply,
                     intent=intent,
                     source=source,
@@ -310,7 +338,7 @@ async def chat_endpoint(
                     data=None,
                     download_url=None,
                     query_payload=entities if entities else None
-                )
+                ))
 
         # Validate date range for trip report intent
         if intent == "trip_report":
@@ -350,7 +378,7 @@ async def chat_endpoint(
 
                 if not (has_start_date and has_end_date):
                     reply = "Please provide the date range (start date and end date) for the trips."
-                    return ChatMessageResponse(
+                    return _record_chat_response(ChatMessageResponse(
                         reply=reply,
                         intent=intent,
                         source=source,
@@ -360,7 +388,7 @@ async def chat_endpoint(
                         data=None,
                         download_url=None,
                         query_payload=entities if entities else None
-                    )
+                    ))
 
         # 2. Tool Execution
         t_api_start = time.perf_counter()
@@ -373,7 +401,7 @@ async def chat_endpoint(
             )
         except UnsupportedIntentError as uie:
             log_error(session_id, "UNSUPPORTED_INTENT", str(uie))
-            return ChatMessageResponse(
+            return _record_chat_response(ChatMessageResponse(
                 reply=f"I recognized the intent as '{intent}', but that capability is not enabled on this backend yet.",
                 intent=intent,
                 source=source,
@@ -383,9 +411,11 @@ async def chat_endpoint(
                 data=None,
                 download_url=None,
                 query_payload=entities if entities else None
-            )
+            ))
         except Exception as e:
             log_error(session_id, "UNEXPECTED_SYSTEM_ERROR", str(e))
+            if trace is not None:
+                trace.record_exception(e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="An unexpected error occurred while processing the request."
@@ -477,19 +507,24 @@ async def chat_endpoint(
             session_id, total_chat_time, query_preprocessing_time, intent_detection_time, source, internal_api_time, response_generation_time
         )
 
-        return ChatMessageResponse(
-            reply=reply,
-            intent=intent,
-            source=source,
-            llm_status=llm_status,
-            debug=debug_info,
-            entities=entities,
-            data=api_data,
-            download_url=download_url,
-            query_payload=entities if entities else None
+        return _record_chat_response(
+            ChatMessageResponse(
+                reply=reply,
+                intent=intent,
+                source=source,
+                llm_status=llm_status,
+                debug=debug_info,
+                entities=entities,
+                data=api_data,
+                download_url=download_url,
+                query_payload=entities if entities else None
+            ),
+            record_count=len(records) if records else None,
         )
     except LLMRateLimitError as rle:
-        return ChatMessageResponse(
+        if trace is not None:
+            trace.record_exception(rle, include_traceback=False)
+        return _record_chat_response(ChatMessageResponse(
             reply="Server is busy , please retry in a few seconds",
             intent="error",
             source="llm",
@@ -507,4 +542,6 @@ async def chat_endpoint(
             data=None,
             download_url=None,
             query_payload=None
-        )
+        ))
+    finally:
+        reset_request_context(session_tokens)

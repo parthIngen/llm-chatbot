@@ -155,3 +155,4 @@ Thumbs.db
 
 # Project-specific temporary files
 debug_request.json
+logs/
