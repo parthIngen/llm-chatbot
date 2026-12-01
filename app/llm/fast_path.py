@@ -54,19 +54,21 @@ def can_resolve_fast_path(message: str) -> bool:
     # 4. Device combination queries
     if bool(re.search(r'\bwithout\s+any\s+device\b', msg_l)):
         return True
-    if bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps\s+(?:only|single|sole|alone|exclusive|exclusively)|portable[\s-]*(?:e[\s-]?)?locks?\s+(?:only|single|sole|alone|exclusive|exclusively)|fixed[\s-]*(?:e[\s-]?)?locks?\s+(?:only|single|sole|alone|exclusive|exclusively))\b', msg_l)):
+    if bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps\s+(?:only|single|sole|solely|alone|exclusive|exclusively)|portable[\s-]*(?:e[\s-]?)?locks?\s+(?:only|single|sole|solely|alone|exclusive|exclusively)|fixed[\s-]*(?:e[\s-]?)?locks?\s+(?:only|single|sole|solely|alone|exclusive|exclusively))\b', msg_l)):
         return True
-    if bool(re.search(r'\b(?:only|single|sole|alone|exclusive|exclusively)\s+(?:(?:fixed[\s-]*)?gps|portable[\s-]*(?:e[\s-]?)?locks?|fixed[\s-]*(?:e[\s-]?)?locks?)\b', msg_l)):
+    if bool(re.search(r'\b(?:only|single|sole|solely|alone|exclusive|exclusively)\s+(?:(?:fixed[\s-]*)?gps|portable[\s-]*(?:e[\s-]?)?locks?|fixed[\s-]*(?:e[\s-]?)?locks?)\b', msg_l)):
         return True
-    if bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|alone|exclusive|exclusively)\b', msg_l)):
+    if bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|solely|alone|exclusive|exclusively)\b', msg_l)):
         return True
-    if bool(re.search(r'\b(?:portable[\s-]e[\s-]?locks?|portable[\s-]locks?)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|alone|exclusive|exclusively)\b', msg_l)):
+    if bool(re.search(r'\b(?:portable[\s-]e[\s-]?locks?|portable[\s-]locks?)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|solely|alone|exclusive|exclusively)\b', msg_l)):
         return True
-    if bool(re.search(r'\b(?:fixed[\s-]e[\s-]?locks?|fixed[\s-]locks?)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|alone|exclusive|exclusively)\b', msg_l)):
+    if bool(re.search(r'\b(?:fixed[\s-]e[\s-]?locks?|fixed[\s-]locks?)\b', msg_l)) and bool(re.search(r'\b(only|single|sole|solely|alone|exclusive|exclusively)\b', msg_l)):
         return True
     if bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_l)) and bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b', msg_l)):
         return True
     if bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b', msg_l)) and bool(re.search(r'\bportable[\s-]e[\s-]?locks?\b', msg_l)):
+        return True
+    if bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_l)) and bool(re.search(r'\bportable[\s-]e[\s-]?locks?\b', msg_l)):
         return True
 
     # 5. Non-GPS / GPS queries
@@ -394,21 +396,40 @@ def build_fast_path_payload(
     # 2. Device combinations
     has_veh = bool(re.search(r'\bvehicles?\b', msg_l))
     without_m = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', msg_l)
-    pos_dev_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', msg_l) if without_m else msg_l
+    pos_dev_text = re.sub(r'\b(?:without|excluding|except|no|not\s+having)\b.*', '', msg_l) if without_m else msg_l
     without_text = without_m.group(1) if without_m else ""
-    is_only_single_device = bool(re.search(r'\b(only|single|sole|alone|exclusive|exclusively)\b', msg_l))
-
-    has_pos_gps = bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', pos_dev_text))
-    has_pos_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_dev_text))
-    has_pos_portable_elock = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b', pos_dev_text))
+    is_only_single_device = bool(re.search(r'\b(only|single|sole|solely|alone|exclusive|exclusively)\b', msg_l))
 
     has_without_gps = bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?(?:fixed[\s-]*)?gps\b', msg_l))
     has_without_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
     has_without_portable_elock = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?portab?le\b', msg_l))
 
+    has_pos_gps = bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', pos_dev_text)) and not has_without_gps
+    has_pos_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_dev_text)) and not has_without_fixed_elock
+    has_pos_portable_elock = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', pos_dev_text)) and not has_without_portable_elock
+
+    is_single_portable_only = (
+        has_pos_portable_elock
+        and not has_pos_gps
+        and not has_pos_fixed_elock
+        and (is_only_single_device or (has_without_gps and has_without_fixed_elock))
+    )
+    is_single_fixed_elock_only = (
+        has_pos_fixed_elock
+        and not has_pos_gps
+        and not has_pos_portable_elock
+        and (is_only_single_device or (has_without_gps and has_without_portable_elock))
+    )
+    is_single_gps_only = (
+        has_pos_gps
+        and not has_pos_fixed_elock
+        and not has_pos_portable_elock
+        and (is_only_single_device or (has_without_fixed_elock and has_without_portable_elock))
+    )
+
     if bool(re.search(r'\bwithout\s+any\s+device\b', msg_l)):
         payload.setdefault("analytics", []).append({"type": "withoutanygps"})
-    elif is_only_single_device and bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b', pos_dev_text)):
+    elif is_single_portable_only:
         if has_veh:
             payload["filters"].extend([
                 {"field": "GPS", "operator": "eq", "value": "na"},
@@ -417,7 +438,7 @@ def build_fast_path_payload(
             ])
         else:
             payload.setdefault("analytics", []).append({"type": "portablelockonly"})
-    elif is_only_single_device and bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_dev_text)):
+    elif is_single_fixed_elock_only:
         if has_veh:
             payload["filters"].extend([
                 {"field": "GPS", "operator": "eq", "value": "na"},
@@ -426,7 +447,7 @@ def build_fast_path_payload(
             ])
         else:
             payload.setdefault("analytics", []).append({"type": "fixedlockonly"})
-    elif is_only_single_device and bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', pos_dev_text)):
+    elif is_single_gps_only:
         if has_veh:
             payload["filters"].extend([
                 {"field": "GPS", "operator": "eq", "value": "existing"},
@@ -435,7 +456,7 @@ def build_fast_path_payload(
             ])
         else:
             payload.setdefault("analytics", []).append({"type": "gpsonly"})
-    elif not is_only_single_device and has_pos_gps and has_pos_fixed_elock and has_without_portable_elock:
+    elif has_pos_gps and has_pos_fixed_elock and has_without_portable_elock:
         payload.setdefault("analytics", []).append({"type": "withgps"})
         dev_val = "existing"
         if re.search(r'\b(?:inactive|no\s+connectivity)\b', msg_l):
@@ -447,7 +468,7 @@ def build_fast_path_payload(
         payload["filters"].append({"field": "GPS", "operator": "eq", "value": dev_val})
         payload["filters"].append({"field": "FixedELock", "operator": "eq", "value": dev_val})
         payload["filters"].append({"field": "PortableELock", "operator": "eq", "value": "na"})
-    elif not is_only_single_device and has_pos_gps and has_pos_portable_elock and has_without_fixed_elock:
+    elif has_pos_gps and has_pos_portable_elock and has_without_fixed_elock:
         payload.setdefault("analytics", []).append({"type": "withgps"})
         dev_val = "existing"
         if re.search(r'\b(?:inactive|no\s+connectivity)\b', msg_l):
@@ -459,7 +480,7 @@ def build_fast_path_payload(
         payload["filters"].append({"field": "GPS", "operator": "eq", "value": dev_val})
         payload["filters"].append({"field": "FixedELock", "operator": "eq", "value": "na"})
         payload["filters"].append({"field": "PortableELock", "operator": "eq", "value": dev_val})
-    elif not is_only_single_device and has_pos_fixed_elock and has_pos_portable_elock and has_without_gps:
+    elif has_pos_fixed_elock and has_pos_portable_elock and has_without_gps:
         payload.setdefault("analytics", []).append({"type": "withgps"})
         dev_val = "existing"
         if re.search(r'\b(?:inactive|no\s+connectivity)\b', msg_l):
@@ -471,7 +492,7 @@ def build_fast_path_payload(
         payload["filters"].append({"field": "GPS", "operator": "eq", "value": "na"})
         payload["filters"].append({"field": "FixedELock", "operator": "eq", "value": dev_val})
         payload["filters"].append({"field": "PortableELock", "operator": "eq", "value": dev_val})
-    elif not is_only_single_device and has_pos_gps and has_pos_fixed_elock and has_pos_portable_elock:
+    elif has_pos_gps and has_pos_fixed_elock and has_pos_portable_elock:
         payload.setdefault("analytics", []).append({"type": "withgps"})
         payload["filters"].append({"field": "GPS", "operator": "eq", "value": "existing"})
         payload["filters"].append({"field": "PortableELock", "operator": "eq", "value": "existing"})

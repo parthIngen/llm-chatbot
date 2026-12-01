@@ -1098,18 +1098,82 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
             "device_filters": []
         }
 
-    # Check for withgps (Fixed GPS, Fixed E-Lock, and Portable E-Lock together):
-    # e.g. "How many trips used Fixed GPS, Fixed E-Lock, and Portable E-Lock together Aug 2026?"
+    # Parse positive vs negated device clauses before checking combos or single-device rules
     is_devices_together = bool(re.search(r'\btogether\b', msg_l))
-    has_gps_mention_together = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_l))
-    has_fixed_elock_mention_together = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
-    has_portable_mention_together = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', msg_l))
+    without_neg_prefix = (
+        r'\b(?:without(?:\s+any)?|excluding|except|no|had\s+no|have\s+no|has\s+no'
+        r'|didn[\'’]?t\s+have|did\s+not\s+have|doesn[\'’]?t\s+have|does\s+not\s+have'
+        r'|don[\'’]?t\s+have|do\s+not\s+have|missing|lacked|lacking|not\s+having'
+        r'|not\s+(?:installed|equipped|fitted)|uninstalled|absent)\b'
+    )
+    without_match = re.search(rf'{without_neg_prefix}\s*(.*)', msg_l)
+    without_text = without_match.group(1) if without_match else ""
 
-    without_m_det = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', msg_l)
-    without_text_det = without_m_det.group(1) if without_m_det else ""
-    without_portable_det = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text_det)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?portab?le\b', msg_l))
-    without_fixed_elock_det = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text_det)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
-    without_gps_det = bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text_det)) or bool(re.search(r'\b(?:without|excluding|except)\s+(?:any\s+)?(?:fixed[\s-]*)?gps\b', msg_l))
+    without_fixed_elock = (
+        bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
+        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bportab?le\b', without_text)))
+    )
+    without_gps = (
+        bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_l))
+    )
+    without_portable = (
+        bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text))
+        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?portab?le\b', msg_l))
+        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bfixed\b', without_text)))
+    )
+
+    pos_text = re.sub(rf'{without_neg_prefix}.*', '', msg_l) if without_match else msg_l
+
+    pos_portable = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\s+gps\b|\bportab?le\b', pos_text)) and not without_portable
+    pos_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_text)) and not without_fixed_elock
+    pos_gps = bool(re.search(r'\b(?:fixed[\s-]*)?gps\b|\bfixed\s+device\b', pos_text)) and not without_gps
+
+    is_inactive = bool(
+        re.search(r'\b(?:inactive|no\s+connectivity|without\s+connectivity|lost\s+connectivity|zero\s+connectivity|lacking\s+connectivity)\b', msg_l)
+    )
+    is_active = (
+        bool(
+            re.search(r'\bactive\b', msg_l)
+            or re.search(r'\bconnectivity\s+on\b', msg_l)
+            or re.search(r'\b(?:had|with)\s+(?:fixed[\s-]*(?:gps|e?locks?)\s+|portable[\s-]*e?locks?\s+|gps\s+|device\s+)?connectivity\b', msg_l)
+            or (bool(re.search(r'\bconnectivity\b', msg_l)) and not is_inactive)
+        )
+        and not bool(re.search(r'\bactive\s+trips?\b', msg_l))
+        and not is_inactive
+    )
+    is_only_or_single = bool(re.search(r'\b(?:single|only|sole|solely|alone|exclusive|exclusively)\b', msg_l))
+
+    def _single_only_result(default_type: str, status_type: str, field_name: str) -> Dict[str, Any]:
+        if is_inactive:
+            return {"analytics_type": status_type, "device_filters": [{"field": field_name, "operator": "eq", "value": "inactive"}]}
+        if is_active:
+            return {"analytics_type": status_type, "device_filters": [{"field": field_name, "operator": "eq", "value": "active"}]}
+        return {"analytics_type": default_type, "device_filters": []}
+
+    # Check single-device-exclusive queries BEFORE multi-device combos.
+    # Semantically, a query with exactly 1 positive device and either an exclusivity keyword
+    # or both other devices excluded (e.g. "Fixed E-Lock without Fixed GPS or Portable E-Lock")
+    # must resolve to that device's *only analytics type.
+    pos_device_count = int(pos_portable) + int(pos_fixed_elock) + int(pos_gps)
+    if pos_device_count == 1 and not is_devices_together:
+        if pos_portable and (is_only_or_single or (without_gps and without_fixed_elock)):
+            return _single_only_result("portablelockonly", "portableelockonly", "PortableELock")
+        if pos_fixed_elock and (is_only_or_single or (without_gps and without_portable)):
+            return _single_only_result("fixedlockonly", "fixedelockonly", "FixedELock")
+        if pos_gps and (is_only_or_single or (without_fixed_elock and without_portable)):
+            return _single_only_result("gpsonly", "fixedgpsonly", "GPS")
+
+    # Check for withgps (Fixed GPS, Fixed E-Lock, and Portable E-Lock combinations):
+    # e.g. "How many trips used Fixed GPS, Fixed E-Lock, and Portable E-Lock together Aug 2026?"
+    has_gps_mention_together = pos_gps
+    has_fixed_elock_mention_together = pos_fixed_elock
+    has_portable_mention_together = pos_portable
+
+    without_portable_det = without_portable
+    without_fixed_elock_det = without_fixed_elock
+    without_gps_det = without_gps
 
     if (is_devices_together or without_portable_det) and has_gps_mention_together and has_fixed_elock_mention_together and without_portable_det:
         dev_val = "existing"
@@ -1300,39 +1364,10 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
         return None
 
     # Single device categories
-    without_neg_prefix = (
-        r'\b(?:without(?:\s+any)?|excluding|except|no|had\s+no|have\s+no|has\s+no'
-        r'|didn[\'’]?t\s+have|did\s+not\s+have|doesn[\'’]?t\s+have|does\s+not\s+have'
-        r'|don[\'’]?t\s+have|do\s+not\s+have|missing|lacked|lacking|not\s+having'
-        r'|not\s+(?:installed|equipped|fitted)|uninstalled|absent)\b'
-    )
-    without_match = re.search(rf'{without_neg_prefix}\s*(.*)', msg_l)
-    without_text = without_match.group(1) if without_match else ""
+    has_portable = pos_portable
+    has_fixed_elock = pos_fixed_elock
+    has_gps = pos_gps and not has_portable and not has_fixed_elock
 
-    without_fixed_elock = (
-        bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text))
-        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_l))
-        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bportab?le\b', without_text)))
-    )
-    without_gps = (
-        bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text))
-        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_l))
-    )
-    without_portable = (
-        bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text))
-        or bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?portab?le\b', msg_l))
-        or (bool(re.search(rf'{without_neg_prefix}\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_l)) and not bool(re.search(r'\bfixed\b', without_text)))
-    )
-
-    pos_text = re.sub(rf'{without_neg_prefix}.*', '', msg_l) if without_match else msg_l
-
-    has_portable = bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\s+gps\b|\bportab?le\b', pos_text)) and not without_portable
-    has_fixed_elock = bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_text)) and not without_fixed_elock
-    has_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps|fixed\s+device)\b', pos_text)) and not has_portable and not has_fixed_elock and not without_gps
-
-    is_inactive = bool(
-        re.search(r'\b(?:inactive|no\s+connectivity|without\s+connectivity|lost\s+connectivity|zero\s+connectivity|lacking\s+connectivity)\b', msg_l)
-    )
     is_na = bool(
         re.search(r'\b(?:na|n/a|not\s+available|notavailable|absent)\b', msg_l)
         or re.search(r'\b(?:no|without)\s+(?:any\s+)?gps\b', msg_l)
@@ -1353,17 +1388,6 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
             )
         )
     )
-    is_active = (
-        bool(
-            re.search(r'\bactive\b', msg_l)
-            or re.search(r'\bconnectivity\s+on\b', msg_l)
-            or re.search(r'\b(?:had|with)\s+(?:fixed[\s-]*(?:gps|e?locks?)\s+|portable[\s-]*e?locks?\s+|gps\s+|device\s+)?connectivity\b', msg_l)
-            or (bool(re.search(r'\bconnectivity\b', msg_l)) and not is_inactive)
-        )
-        and not bool(re.search(r'\bactive\s+trips?\b', msg_l))
-        and not is_inactive
-    )
-    is_only_or_single = bool(re.search(r'\b(?:single|only|sole|alone|exclusive|exclusively)\b', msg_l))
 
     # Download / export queries without explicit device status are report downloads, not device analytics
     if bool(re.search(r'\b(?:download|export)\b', msg_l)) and not (is_na or is_inactive or is_active or is_only_or_single or without_gps or without_fixed_elock or without_portable):
@@ -1372,12 +1396,7 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
     # --- PORTABLE E-LOCK ---
     if has_portable or (without_portable and not has_gps and not has_fixed_elock):
         if is_only_or_single and not without_portable:
-            if is_inactive:
-                return {"analytics_type": "portableelockonly", "device_filters": [{"field": "PortableELock", "operator": "eq", "value": "inactive"}]}
-            elif is_active:
-                return {"analytics_type": "portableelockonly", "device_filters": [{"field": "PortableELock", "operator": "eq", "value": "active"}]}
-            else:
-                return {"analytics_type": "portablelockonly", "device_filters": []}
+            return _single_only_result("portablelockonly", "portableelockonly", "PortableELock")
         elif is_na or without_portable:
             return {"analytics_type": "portablelockna", "device_filters": []}
         else:
@@ -1391,12 +1410,7 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
     # --- FIXED E-LOCK ---
     if has_fixed_elock or (without_fixed_elock and not has_gps and not has_portable):
         if is_only_or_single and not without_fixed_elock:
-            if is_inactive:
-                return {"analytics_type": "fixedelockonly", "device_filters": [{"field": "FixedELock", "operator": "eq", "value": "inactive"}]}
-            elif is_active:
-                return {"analytics_type": "fixedelockonly", "device_filters": [{"field": "FixedELock", "operator": "eq", "value": "active"}]}
-            else:
-                return {"analytics_type": "fixedlockonly", "device_filters": []}
+            return _single_only_result("fixedlockonly", "fixedelockonly", "FixedELock")
         elif is_na or without_fixed_elock:
             return {"analytics_type": "fixedlockna", "device_filters": []}
         else:
@@ -1412,12 +1426,7 @@ def detect_device_analytics(message: str) -> Optional[Dict[str, Any]]:
         if is_na or without_gps:
             return {"analytics_type": "gpsna", "device_filters": []}
         if is_only_or_single:
-            if is_inactive:
-                return {"analytics_type": "fixedgpsonly", "device_filters": [{"field": "GPS", "operator": "eq", "value": "inactive"}]}
-            elif is_active:
-                return {"analytics_type": "fixedgpsonly", "device_filters": [{"field": "GPS", "operator": "eq", "value": "active"}]}
-            else:
-                return {"analytics_type": "gpsonly", "device_filters": []}
+            return _single_only_result("gpsonly", "fixedgpsonly", "GPS")
         else:
             if is_inactive:
                 return {"analytics_type": "gps", "device_filters": [{"field": "GPS", "operator": "eq", "value": "inactive"}]}
@@ -3646,10 +3655,11 @@ class IntentDetector:
                 and not has_portable_elock
                 and not without_gps
                 and (
-                    bool(re.search(r'\bfixed[\s-]gps\b', pos_text) and re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                    (without_fixed_elock and without_portable)
+                    or bool(re.search(r'\bfixed[\s-]gps\b', pos_text) and re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
                     or bool(re.search(r'\bonly\s+fixed[\s-]gps\b', pos_text))
                     or bool(re.search(r'\bfixed[\s-]gps\s+(as\s+)?(the\s+)?(single|only|sole)\b', pos_text))
-                    or bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps)\s+(?:only|single|sole|alone|exclusive|exclusively)\b', pos_text))
+                    or bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps)\s+(?:only|single|sole|solely|alone|exclusive|exclusively)\b', pos_text))
                     or bool(re.search(r'\bonly\s+(?:fixed[\s-]*)?gps\b', pos_text))
                 )
             )
@@ -3684,15 +3694,19 @@ class IntentDetector:
                 and not _is_gps_na
             )
 
-            # 2a. Portable E-Lock Single Device ONLY (when "only" / "single" is mentioned)
+            # 2a. Portable E-Lock Single Device ONLY (when "only" / "single" or both other devices excluded)
             _is_portable_elock_only = (
                 not has_veh_mention
                 and has_portable_elock
                 and not has_fixed_elock
+                and not has_fixed_gps
                 and not _is_devices_together
                 and not _is_device_trips
                 and not _is_active_device_count
-                and bool(re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                and (
+                    bool(re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
+                    or (without_gps and without_fixed_elock)
+                )
             )
 
             # 2b. Portable E-Lock Trip Query (regular count without "only")
@@ -3709,15 +3723,19 @@ class IntentDetector:
                 and not dev_vendor_match
             )
 
-            # 3a. Fixed E-Lock Single Device ONLY (when "only" / "single" is mentioned)
+            # 3a. Fixed E-Lock Single Device ONLY (when "only" / "single" or both other devices excluded)
             _is_fixed_elock_only = (
                 not has_veh_mention
                 and has_fixed_elock
                 and not has_portable_elock
+                and not has_fixed_gps
                 and not _is_devices_together
                 and not _is_device_trips
                 and not _is_active_device_count
-                and bool(re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                and (
+                    bool(re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
+                    or (without_gps and without_portable)
+                )
             )
 
             # 3b. Fixed E-Lock Trip Query (regular count without "only" and without "device count")
@@ -6447,10 +6465,11 @@ class IntentDetector:
                 and not fb_has_portable_elock
                 and not fb_without_gps
                 and (
-                    bool(re.search(r'\bfixed[\s-]gps\b', fb_pos_text) and re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                    (fb_without_fixed_elock and fb_without_portable)
+                    or bool(re.search(r'\bfixed[\s-]gps\b', fb_pos_text) and re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
                     or bool(re.search(r'\bonly\s+fixed[\s-]gps\b', fb_pos_text))
                     or bool(re.search(r'\bfixed[\s-]gps\s+(as\s+)?(the\s+)?(single|only|sole)\b', fb_pos_text))
-                    or bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps)\s+(?:only|single|sole|alone|exclusive|exclusively)\b', fb_pos_text))
+                    or bool(re.search(r'\b(?:(?:fixed[\s-]*)?gps)\s+(?:only|single|sole|solely|alone|exclusive|exclusively)\b', fb_pos_text))
                     or bool(re.search(r'\bonly\s+(?:fixed[\s-]*)?gps\b', fb_pos_text))
                 )
             )
@@ -6465,15 +6484,19 @@ class IntentDetector:
                 and not fb_is_fixed_gps_only
             )
 
-            # 2a. Portable E-Lock Single Device ONLY (when "only" / "single" is mentioned)
+            # 2a. Portable E-Lock Single Device ONLY (when "only" / "single" or both other devices excluded)
             fb_is_portable_elock_only = (
                 not fb_has_veh_mention
                 and fb_has_portable_elock
                 and not fb_has_fixed_elock
+                and not fb_has_fixed_gps
                 and not fb_is_devices_together
                 and not fb_is_device_trips
                 and not fb_is_active_device_count
-                and bool(re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                and (
+                    bool(re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
+                    or (fb_without_gps and fb_without_fixed_elock)
+                )
             )
 
             # 2b. Portable E-Lock Trip Query (regular count without "only")
@@ -6490,15 +6513,19 @@ class IntentDetector:
                 and not fb_dev_vendor_match
             )
 
-            # 3a. Fixed E-Lock Single Device ONLY (when "only" / "single" is mentioned)
+            # 3a. Fixed E-Lock Single Device ONLY (when "only" / "single" or both other devices excluded)
             fb_is_fixed_elock_only = (
                 not fb_has_veh_mention
                 and fb_has_fixed_elock
                 and not fb_has_portable_elock
+                and not fb_has_fixed_gps
                 and not fb_is_devices_together
                 and not fb_is_device_trips
                 and not fb_is_active_device_count
-                and bool(re.search(r'\b(single|only|sole|alone|exclusive|exclusively)\b', msg_lower))
+                and (
+                    bool(re.search(r'\b(single|only|sole|solely|alone|exclusive|exclusively)\b', msg_lower))
+                    or (fb_without_gps and fb_without_portable)
+                )
             )
 
             # 3b. Fixed E-Lock Trip Query (regular count without "only" and without "device count")
