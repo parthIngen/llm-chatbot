@@ -1570,7 +1570,7 @@ class ResponseGenerator:
         _is_date_grouped_result = False
         if isinstance(api_data, list) and len(api_data) > 0 and all(isinstance(r, dict) for r in api_data):
             has_rundate_key = any("rundate" in k.lower() for k in api_data[0].keys())
-            has_trip_count = any(k in ("TotalTrip", "totaltrip", "count", "trip_count", "TotalTrips") for k in api_data[0].keys())
+            has_trip_count = any(k in ("TotalTrip", "totaltrip", "TripCount", "tripcount", "count", "trip_count", "TotalTrips") for k in api_data[0].keys())
             if has_rundate_key and has_trip_count:
                 _is_date_grouped_result = True
             elif entities and (
@@ -1605,7 +1605,7 @@ class ResponseGenerator:
 
             grand_total = 0
             for r in api_data:
-                c = r.get("TotalTrip") or r.get("totaltrip") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or 0
+                c = r.get("TotalTrip") or r.get("totaltrip") or r.get("TripCount") or r.get("tripcount") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or 0
                 try:
                     grand_total += int(c)
                 except (ValueError, TypeError):
@@ -1629,7 +1629,7 @@ class ResponseGenerator:
             table_rows_html = []
             for i, r in enumerate(api_data):
                 rd = str(r.get("runDate") or r.get("rundate") or "").strip()
-                cnt_val = r.get("TotalTrip") or r.get("totaltrip") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or 0
+                cnt_val = r.get("TotalTrip") or r.get("totaltrip") or r.get("TripCount") or r.get("tripcount") or r.get("count") or r.get("trip_count") or r.get("TotalTrips") or 0
                 try:
                     cnt = int(cnt_val)
                 except (ValueError, TypeError):

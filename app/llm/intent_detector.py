@@ -145,6 +145,42 @@ def _resolve_month_range(text: str, reference_now: datetime.datetime) -> tuple[s
     end   = f"{year2}-{month_num2:02d}-{last_day2:02d} 23:59:59"
     return start, end
 
+
+def _resolve_relative_date_range(
+    msg_lower: str,
+    reference_now: datetime.datetime | None = None
+) -> tuple[str | None, str | None]:
+    """Resolve relative date keywords (today, yesterday, this/last week/month) into (start, end)."""
+    if not msg_lower:
+        return None, None
+    now = reference_now or datetime.datetime.now()
+    if re.search(r'\btoday\b', msg_lower):
+        return now.strftime("%Y-%m-%d 00:00:00"), now.strftime("%Y-%m-%d 23:59:59")
+    if re.search(r'\byesterday\b', msg_lower):
+        yest = now - datetime.timedelta(days=1)
+        return yest.strftime("%Y-%m-%d 00:00:00"), yest.strftime("%Y-%m-%d 23:59:59")
+    if re.search(r'\b(?:this|current)\s+week\b', msg_lower):
+        monday = (now - datetime.timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        sunday = monday + datetime.timedelta(days=6)
+        return monday.strftime("%Y-%m-%d 00:00:00"), sunday.strftime("%Y-%m-%d 23:59:59")
+    if re.search(r'\blast\s+week\b', msg_lower):
+        return (
+            (now - datetime.timedelta(days=14)).strftime("%Y-%m-%d 00:00:00"),
+            (now - datetime.timedelta(days=8)).strftime("%Y-%m-%d 23:59:59"),
+        )
+    if re.search(r'\b(?:this|current)\s+month\b', msg_lower):
+        last_day = calendar.monthrange(now.year, now.month)[1]
+        return (
+            now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).strftime("%Y-%m-%d 00:00:00"),
+            now.replace(day=last_day, hour=23, minute=59, second=59, microsecond=0).strftime("%Y-%m-%d 23:59:59"),
+        )
+    if re.search(r'\blast\s+month\b', msg_lower):
+        first_curr = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        last_prev = first_curr - datetime.timedelta(seconds=1)
+        first_prev = last_prev.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return first_prev.strftime("%Y-%m-%d 00:00:00"), last_prev.strftime("%Y-%m-%d 23:59:59")
+    return None, None
+
 def extract_date_range(text: str, reference_now: datetime.datetime | None = None) -> tuple[str | None, str | None]:
     now_dt = reference_now or datetime.datetime.now()
     ref_year = now_dt.year
@@ -307,6 +343,16 @@ def extract_date_range(text: str, reference_now: datetime.datetime | None = None
         start_str = f"{d} {t}" if t else f"{d} 00:00:00"
         end_str = f"{d} {t}" if t else f"{d} 23:59:59"
         return start_str, end_str
+
+    # 7. Relative "last N days" / "past N days" / "previous N days"
+    # e.g. on 2026-12-02, "last 10 days" -> 2026-11-21 00:00:00 to 2026-12-01 23:59:59
+    rel_days_m = re.search(r'\b(?:last|past|previous)\s+(?P<days>\d+)\s+days?\b', text, re.IGNORECASE)
+    if rel_days_m:
+        n_days = int(rel_days_m.group("days"))
+        if n_days >= 1:
+            end_dt = (now_dt - datetime.timedelta(days=1)).date()
+            start_dt = end_dt - datetime.timedelta(days=n_days)
+            return f"{start_dt:%Y-%m-%d} 00:00:00", f"{end_dt:%Y-%m-%d} 23:59:59"
 
     return None, None
 
@@ -512,6 +558,37 @@ def detect_date_grouping(text: str) -> Optional[str]:
 
     return None
 
+def apply_last_n_days_report_grouping(payload: Dict[str, Any], text: str) -> bool:
+    """Applies daily distinct-trip grouping when the query requests a 'last N days report'."""
+    if not text:
+        return False
+    text_l = text.lower()
+    has_last_n_days = bool(re.search(r'\b(?:last|past|previous)\s+\d+\s+days?\b', text_l))
+    has_report = bool(re.search(r'\breport\b', text_l))
+    if not (has_last_n_days and has_report):
+        return False
+    if re.search(r'\b(?:unique\s+vehicles?|distinct\s+vehicles?|unique\s+transporters?|distinct\s+transporters?)\b', text_l):
+        return False
+
+    payload["groupBy"] = ["runDate"]
+    payload["groupByFormat"] = {"runDate": "day"}
+    payload["metrics"] = [
+        {
+            "field": "shipmentNo",
+            "function": "countDistinct",
+            "alias": "TripCount"
+        }
+    ]
+    payload["sort"] = [
+        {
+            "field": "runDate",
+            "order": "asc"
+        }
+    ]
+    if "select" not in payload:
+        payload["select"] = []
+    return True
+
 def detect_shipment_methods(text: str) -> list[str]:
     """Detect and normalize all shipment method names present in text, returned in order of appearance.
     Canonical values:
@@ -604,12 +681,18 @@ def detect_shipment_method(msg_lower: str) -> str | None:
 _TRANSPORTER_STOP_WORDS = {
     "used", "count", "data", "report", "trips", "trip", "all", "unique",
     "distinct", "the", "a", "an", "is", "and", "or", "name", "names",
-    "for", "in", "during", "between", "on", "with", "",
+    "for", "in", "during", "between", "on", "with", "without", "",
     "recorded", "operating", "operated", "active", "running", "listed",
     "registered", "available", "found", "present", "working", "assigned",
     "involved", "participated", "total", "number", "numbers", "breakdown",
     "details", "summary", "list", "each", "every", "per",
-    "highest", "volume", "volumes", "leading", "top", "most", "maximum"
+    "highest", "volume", "volumes", "leading", "top", "most", "maximum",
+    "whose", "who", "whom", "which", "that", "where", "when", "what", "how",
+    "having", "has", "have", "had", "are", "were", "was", "will", "can",
+    "transporter", "transporters", "carrier", "carriers", "contractor", "contractors",
+    "vehicle", "vehicles", "wise", "closed", "completed", "cancelled", "canceled",
+    "cancel", "valid", "invalid", "today", "yesterday", "tomorrow",
+    "last", "this", "next", "current", "previous"
 }
 
 def detect_top_n_grouped_query(text: str) -> Optional[Tuple[str, int]]:
@@ -842,13 +925,24 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     if m:
         candidate = m.group(1).strip()
         candidate = re.sub(r'^(?:used\s+by|belonging\s+to|of)\s+', '', candidate, flags=re.IGNORECASE).strip()
-        parts = re.split(r'\s+(?:in|for|from|during|between|with|having|on|where|whose|dated?|across|throughout)\b', candidate, flags=re.IGNORECASE)
+        parts = re.split(
+            r'(?:^|\s+)(?:in|for|from|during|between|with|without|having|on|where|whose|who|whom|that|which|when|dated?|across|throughout)\b',
+            candidate,
+            flags=re.IGNORECASE
+        )
         candidate = parts[0].strip(".,;: \t\r\n-–—?")
         candidate = re.sub(r'\s+(?:combined|together)\b', '', candidate, flags=re.IGNORECASE).strip(".,;: \t\r\n-–—?")
         month_names = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
-        cand_words = set(candidate.lower().split())
+        cand_tokens = candidate.lower().split()
+        cand_words = set(cand_tokens)
+        first_word = cand_tokens[0] if cand_tokens else ""
         if not cand_words.intersection(month_names) and not any(re.match(r'^(?:19|20)\d{2}$', w) for w in cand_words):
-            if candidate.lower() not in _TRANSPORTER_STOP_WORDS and len(candidate) > 1:
+            if (
+                candidate
+                and candidate.lower() not in _TRANSPORTER_STOP_WORDS
+                and first_word not in _TRANSPORTER_STOP_WORDS
+                and len(candidate) > 1
+            ):
                 return candidate
 
     # 3. 'operated by <Name>' without explicit 'transporter' keyword
@@ -858,10 +952,12 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
         cand = m_op.group(1).strip(' ?.,')
         cand = re.sub(r'\s+(?:in|for|from|during|between|with|on|across|throughout)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', cand, flags=re.IGNORECASE).strip()
         cand = re.sub(r'\s+(?:combined|together)\b', '', cand, flags=re.IGNORECASE).strip(' ?.,')
-        cand_words = set(cand.lower().split())
+        cand_tokens = cand.lower().split()
+        cand_words = set(cand_tokens)
+        first_word = cand_tokens[0] if cand_tokens else ""
         month_names = {'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec'}
         if not cand_words.intersection(month_names) and not any(re.match(r'^(?:19|20)\d{2}$', w) for w in cand_words):
-            if cand.lower() not in _TRANSPORTER_STOP_WORDS and len(cand) > 1:
+            if cand and cand.lower() not in _TRANSPORTER_STOP_WORDS and first_word not in _TRANSPORTER_STOP_WORDS and len(cand) > 1:
                 return cand
 
     return None
@@ -923,6 +1019,24 @@ def detect_regions(text: str) -> list[str]:
 
     return result
 
+_NON_ROUTE_WORDS = {
+    "intercity", "intracity", "network", "local", "feeder", "empty",
+    "delivery", "air", "surface", "speed", "category", "type", "types",
+    "major", "categories", "method", "methods", "route", "routes",
+    "breakdown", "schedule", "trip", "trips", "count", "counts",
+    "report", "reports", "details", "data", "for", "in", "of", "to", "from",
+    "on", "at", "as", "during", "with", "without", "using", "used", "having",
+    "the", "all", "any", "each", "every", "valid", "closed", "running", "active",
+    "cancelled", "canceled", "cancel", "outside", "inside", "master", "na", "not",
+    "module", "combined", "together", "total", "overall", "highest", "lowest",
+    "top", "bottom", "average", "avg", "max", "min", "wise", "level", "summary",
+    "volume", "volumes", "by", "across", "generated", "recorded", "operated",
+    "found", "were", "was", "are", "is", "that", "which", "only", "exclusively",
+    "code", "name", "names", "number", "numbers", "no", "nos", "had", "have", "has",
+    "between", "both", "either", "and", "or", "vs", "list", "show", "which", "under",
+}
+
+
 def extract_route_code(text: str) -> str | None:
     """Extract specific route code or name from query (e.g. 'route ABL', 'route: ABL').
     Excludes non-route words like 'intercity', 'intracity', 'feeder', 'trips', etc.
@@ -933,20 +1047,6 @@ def extract_route_code(text: str) -> str | None:
         return None
     if detect_top_n_grouped_query(text) is not None:
         return None
-    _NON_ROUTE_WORDS = {
-        "intercity", "intracity", "network", "local", "feeder", "empty",
-        "delivery", "air", "surface", "speed", "category", "type", "types",
-        "major", "categories", "method", "methods", "route", "routes",
-        "breakdown", "schedule", "trip", "trips", "count", "counts",
-        "report", "reports", "details", "data", "for", "in", "of", "to", "from",
-        "the", "all", "valid", "closed", "running", "active", "cancelled", "canceled", "cancel",
-        "outside", "inside", "master", "na", "not", "module",
-        "combined", "together", "total", "overall", "highest", "lowest", "top", "bottom",
-        "average", "avg", "max", "min", "wise", "level", "summary", "volume", "volumes",
-        "by", "across", "generated", "recorded", "operated", "found", "were", "was", "are", "is",
-        "code", "name", "names", "number", "numbers", "no", "nos", "had", "have", "has",
-        "between", "both", "either", "and", "or", "list", "show", "which", "under"
-    }
     m = re.search(r'\broute\s*(?:code|name)?[:\s]+([A-Za-z0-9_-]+)\b', text, re.IGNORECASE)
     if m:
         candidate = m.group(1).strip()
@@ -1856,6 +1956,8 @@ def extract_route(message: str) -> Optional[Union[str, List[str]]]:
     """
     if not message:
         return None
+    if detect_route_master(message) is not None:
+        return None
     if re.search(r'\b(?:unique|distinct)\s+routes?\b', message, re.IGNORECASE):
         return None
     m_paren = re.search(
@@ -1866,17 +1968,17 @@ def extract_route(message: str) -> Optional[Union[str, List[str]]]:
     if m_paren:
         raw_list = m_paren.group(1)
         items = [x.strip() for x in re.split(r'[,/]|(?:\s+and\s+)', raw_list)]
-        items = [x for x in items if x and len(x) > 1]
+        items = [x for x in items if x and len(x) > 1 and x.lower() not in _NON_ROUTE_WORDS]
         if len(items) > 1:
             return items
         elif len(items) == 1:
             return items[0]
     if detect_top_n_grouped_query(message) is not None:
         return None
-    m = re.search(r'\broutes?\s+([A-Za-z0-9_\-\/]+)\b', message, re.IGNORECASE)
+    m = re.search(r'\broutes?\s*(?:code|name)?\s*(?:[:=-]\s*|\s+)([A-Za-z0-9_\-\/]+)\b', message, re.IGNORECASE)
     if m:
         val = m.group(1).strip()
-        if val.lower() not in ("types", "type", "category", "categories", "master", "inside", "outside", "combined", "together", "total", "overall", "wise", "highest", "lowest", "top", "summary"):
+        if val.lower() not in _NON_ROUTE_WORDS:
             return val
     return None
 
@@ -1986,6 +2088,26 @@ def extract_shipment_methods(message: str) -> Optional[Union[str, List[str]]]:
             return sms[0]
     return None
 
+def is_transporter_list_subject(message: str) -> bool:
+    """Return True when the query primarily asks for a list/set of transporters (not vehicles)."""
+    if not message:
+        return False
+    if is_top_transporters_query(message) or extract_specific_transporter(message) is not None:
+        return False
+    msg_l = message.lower()
+    if bool(re.search(r'\b(?:how\s+many|total\s+count)\b', msg_l)) and not bool(
+        re.search(r'\b(?:how\s+many\s+unique|how\s+many\s+distinct)\b', msg_l)
+    ):
+        return False
+    return bool(
+        re.search(
+            r'\b(?:lis|list|names?\s+of|show\s+all|get\s+all|fetch\s+all|find\s+all|give\s+all|unique|distinct|which)\s+(?:of\s+)?(?:all\s+)?(?:the\s+)?transporters?\b',
+            msg_l
+        )
+        or re.search(r'\btransporters?\s+(?:whose|who|which|that|having)\b', msg_l)
+    )
+
+
 def detect_unique_or_list_field(message: str) -> Optional[str]:
     """
     Detects if the query is asking for unique count or a list of a specific field:
@@ -2009,6 +2131,9 @@ def detect_unique_or_list_field(message: str) -> Optional[str]:
 
     if not (has_unique or has_list):
         return None
+
+    if is_transporter_list_subject(message):
+        return "transporter"
 
     # 1. Routes
     if re.search(r'\b(?:routes?|route\s+names?)\b', msg_l) and not re.search(r'\broute\s+(?:master|type|category)\b', msg_l):
@@ -2045,6 +2170,9 @@ class IntentDetector:
         """
         Calls Ollama LLM to translate natural language queries into the structured JSON query format.
         """
+        from app.utils.query_preprocessor import normalize_query_text
+        message = normalize_query_text(message)
+
         # Restrict history to at most 3 past messages for concise context
         history = history[-3:] if history else []
 
@@ -2275,9 +2403,9 @@ class IntentDetector:
 
             # Ensure this is truly a follow-up date refinement and not a standalone query
             _is_standalone_query = bool(re.search(
-                r'\b(?:generate|download|show|count|get|fetch)\b'
-                r'|\b(?:trips?|devices?|report|data|wheelseye|secutrak|icici|ilgic|thirdparty|3rd[\s-]party)\b'
-                r'|\b(?:intracity|intercity|feeder|air|surface|speed|sfc|delivery|pickup|pick\s+up)\b',
+                r'\b(?:generate|download|show|count|get|fetch|list|lis)\b'
+                r'|\b(?:trips?|devices?|report|data|vehicles?|transporters?|routes?|branches?|areas?|states?|regions?|wheelseye|secutrak|icici|ilgic|thirdparty|3rd[\s-]party)\b'
+                r'|\b(?:intracity|intercity|feeder|air|surface|speed|sfc|delivery|pickup|pick\s+up|running|closed|active|cancelled|canceled)\b',
                 _msg_lower_tmp
             ))
 
@@ -3233,6 +3361,14 @@ class IntentDetector:
                 or _is_priority_query
                 or _is_closeremark_query
                 or _is_atd_ata_query
+                or (
+                    is_transporter_list_subject(message)
+                    and not word_in_text(
+                        ["running", "scheduled", "sceduled", "transit", "ongoing", "moving", "intransit", "live", "active", "open", "cancelled", "canceled", "cancel"],
+                        msg_lower
+                    )
+                    and not re.search(r'\b(?:in[\s-]transit|en[\s-]route|on\s+the\s+way)\b', msg_lower)
+                )
             ):
                 has_status_keyword = True
                 status_override = "valid"
@@ -5653,6 +5789,8 @@ class IntentDetector:
                 ]
                 if "select" not in query_payload:
                     query_payload["select"] = []
+            else:
+                apply_last_n_days_report_grouping(query_payload, message)
 
             if "filters" in query_payload and isinstance(query_payload["filters"], list):
                 query_payload["filters"] = [
@@ -8435,6 +8573,8 @@ class IntentDetector:
                 ]
                 if "select" not in fallback_payload:
                     fallback_payload["select"] = []
+            else:
+                apply_last_n_days_report_grouping(fallback_payload, message)
 
             if "filters" in fallback_payload and isinstance(fallback_payload["filters"], list):
                 fallback_payload["filters"] = [

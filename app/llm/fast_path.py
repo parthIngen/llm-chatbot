@@ -1,11 +1,13 @@
 import re
 import datetime
 from typing import Any, Dict, Optional, List
+from app.utils.query_preprocessor import normalize_query_text
 
 def can_resolve_fast_path(message: str) -> bool:
     """
     Checks if a query can be confidently resolved without an LLM call.
     """
+    message = normalize_query_text(message)
     msg_l = message.strip().lower()
 
     # Ambiguous or conversational queries that require semantic understanding
@@ -121,6 +123,10 @@ def can_resolve_fast_path(message: str) -> bool:
         return True
     if bool(re.search(r'\btrips\s+for\s+vehicle\s+[a-z0-9_-]+\b', msg_l)):
         return True
+    if bool(re.search(r'\b(?:last|past|previous)\s+\d+\s+days?\b', msg_l)):
+        return True
+    if bool(re.search(r'\b(?:trips?|report|data)\s+(?:for|of)\s+(?:the\s+)?vehicle\b', msg_l)):
+        return True
     if bool(re.search(r'\btrips\s+for\s+transporter\s+[a-z0-9_\s-]+\b', msg_l)):
         return True
     if bool(re.search(r'\b(?:operated\s+by|by\s+transporter|for\s+transporter)\b', msg_l)):
@@ -181,7 +187,16 @@ def build_fast_path_payload(
     Constructs an initial structured query payload for queries that can be confidently resolved.
     Returns None if the query cannot be confidently resolved without an LLM.
     """
-    from app.llm.intent_detector import extract_single_shipment_lookup, detect_top_device_vendors, extract_date_range, _resolve_month_range, is_top_transporters_query
+    message = normalize_query_text(message)
+    from app.llm.intent_detector import (
+        extract_single_shipment_lookup,
+        detect_top_device_vendors,
+        extract_date_range,
+        _resolve_month_range,
+        _resolve_relative_date_range,
+        is_top_transporters_query,
+        is_transporter_list_subject,
+    )
     single_shp = extract_single_shipment_lookup(message)
     if single_shp:
         return {
@@ -803,7 +818,9 @@ def build_fast_path_payload(
     elif bool(re.search(r'\b(?:unique\s+vehicles?|distinct\s+vehicles?|active\s+vehicles\s+operating\s+on\s+the\s+field)\b', msg_l)) or (
         bool(re.search(r'\bvehicles?\b', msg_l)) and bool(re.search(r'\b(?:gps|e[\s-]?lock)\b', msg_l))
     ) or (
-        bool(re.search(r'\b(?:vehicles?|veh)\b', msg_l)) and bool(re.search(r'\btransporters?\b', msg_l))
+        bool(re.search(r'\b(?:vehicles?|veh)\b', msg_l))
+        and bool(re.search(r'\btransporters?\b', msg_l))
+        and not is_transporter_list_subject(message)
     ) or bool(re.search(r'\b(?:trips?\s+and\s+(?:unique\s+|distinct\s+)?vehicles?|(?:unique\s+|distinct\s+)?vehicles?\s+and\s+trips?)\b', msg_l)):
         is_trips_and_vehicles = bool(re.search(r'\b(?:trips?\s+and\s+(?:unique\s+|distinct\s+)?vehicles?|(?:unique\s+|distinct\s+)?vehicles?\s+and\s+trips?)\b', msg_l))
         payload["groupBy"] = ["vehicleNo"]
@@ -999,13 +1016,17 @@ def build_fast_path_payload(
             and not bool(re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\s+trips?\b', msg_l))
             and not bool(re.search(r'\binactive\s+(?:fixed[\s-]?)?gps\b', msg_l))
         ):
-            payload["filters"].append({"field": "tripStatus", "operator": "eq", "value": "InActive"})
+            fp_status = "valid" if is_transporter_list_subject(message) else "InActive"
+            payload["filters"].append({"field": "tripStatus", "operator": "eq", "value": fp_status})
         elif bool(re.search(r'\bcancel(?:led)?\s+trips?\b', msg_l)):
             payload["filters"].append({"field": "tripStatus", "operator": "eq", "value": "cancelled"})
         elif not bool(re.search(r'\bincluding\s+cancel|include\s+cancel\b', msg_l)):
             payload["filters"].append({"field": "tripStatus", "operator": "eq", "value": "valid"})
 
-    from app.llm.intent_detector import detect_date_grouping, extract_date_range, _resolve_month_range
+    from app.llm.intent_detector import (
+        detect_date_grouping, apply_last_n_days_report_grouping,
+        extract_date_range, _resolve_month_range
+    )
     date_grp = detect_date_grouping(message)
     if date_grp:
         payload["groupBy"] = ["runDate"]
@@ -1025,12 +1046,16 @@ def build_fast_path_payload(
         ]
         if "select" not in payload:
             payload["select"] = []
+    else:
+        apply_last_n_days_report_grouping(payload, message)
 
     has_run_date = any(isinstance(f, dict) and f.get("field") == "runDate" for f in payload["filters"])
     if not has_run_date:
         s_d, e_d = extract_date_range(message, reference_now=ref_dt)
         if not s_d or not e_d:
             s_d, e_d = _resolve_month_range(msg_l, ref_dt)
+        if not s_d or not e_d:
+            s_d, e_d = _resolve_relative_date_range(msg_l, ref_dt)
         if s_d and e_d:
             payload["filters"].append({"field": "runDate", "operator": "gte", "value": s_d})
             payload["filters"].append({"field": "runDate", "operator": "lte", "value": e_d})
@@ -1072,12 +1097,15 @@ def build_fast_path_payload(
         payload.pop("analytics", None)
         payload.pop("groupByFormat", None)
         payload.pop("sort", None)
+        fields_to_strip = {
+            unique_field, "Route", "route", "RouteName", "routeName",
+            "destination", "source", "area", "branch"
+        }
+        if unique_field == "transporter":
+            fields_to_strip.add("Transporter")
         payload["filters"] = [
             f for f in payload["filters"]
-            if not (isinstance(f, dict) and f.get("field") in [
-                unique_field, "Route", "route", "RouteName", "routeName",
-                "destination", "source", "area", "branch"
-            ])
+            if not (isinstance(f, dict) and f.get("field") in fields_to_strip)
         ]
 
     is_together_in_query = bool(re.search(r'\btogether\b', msg_l))

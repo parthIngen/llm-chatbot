@@ -244,7 +244,8 @@ class EntityExtractor:
             entities.validation_errors = ["Empty query text"]
             return entities
 
-        text_clean = text.strip()
+        from app.utils.query_preprocessor import normalize_query_text
+        text_clean = normalize_query_text(text.strip())
         text_lower = text_clean.lower()
 
         # 1. Date Range & Grouping

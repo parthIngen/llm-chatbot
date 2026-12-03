@@ -1,0 +1,3560 @@
+{
+  "total_original_questions": 346,
+  "total_generated_variations": 4148,
+  "total_successfully_tested": 4148,
+  "exact_match_count": 3536,
+  "semantic_match_count": 2,
+  "correct_payload_count": 3538,
+  "incorrect_payload_count": 610,
+  "payload_accuracy_pct": 85.29,
+  "api_errors": 0,
+  "skipped_tests": 0,
+  "category_accuracy": {
+    "business_language": {
+      "total": 384,
+      "tested": 384,
+      "exact": 367,
+      "semantic": 0,
+      "correct": 367,
+      "incorrect": 17,
+      "api_errors": 0,
+      "accuracy_pct": 95.57
+    },
+    "conversational": {
+      "total": 687,
+      "tested": 687,
+      "exact": 677,
+      "semantic": 0,
+      "correct": 677,
+      "incorrect": 10,
+      "api_errors": 0,
+      "accuracy_pct": 98.54
+    },
+    "date_formatting": {
+      "total": 325,
+      "tested": 325,
+      "exact": 322,
+      "semantic": 0,
+      "correct": 322,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 99.08
+    },
+    "grammar": {
+      "total": 687,
+      "tested": 687,
+      "exact": 672,
+      "semantic": 0,
+      "correct": 672,
+      "incorrect": 15,
+      "api_errors": 0,
+      "accuracy_pct": 97.82
+    },
+    "hinglish": {
+      "total": 692,
+      "tested": 692,
+      "exact": 619,
+      "semantic": 0,
+      "correct": 619,
+      "incorrect": 73,
+      "api_errors": 0,
+      "accuracy_pct": 89.45
+    },
+    "sentence_structure": {
+      "total": 692,
+      "tested": 692,
+      "exact": 656,
+      "semantic": 0,
+      "correct": 656,
+      "incorrect": 36,
+      "api_errors": 0,
+      "accuracy_pct": 94.8
+    },
+    "typo": {
+      "total": 681,
+      "tested": 681,
+      "exact": 223,
+      "semantic": 2,
+      "correct": 225,
+      "incorrect": 456,
+      "api_errors": 0,
+      "accuracy_pct": 33.04
+    }
+  },
+  "failure_breakdown": {
+    "incorrect_date_range": 249,
+    "incorrect_entity_resolution": 132,
+    "incorrect_metric_grouping": 97,
+    "incorrect_filter": 96,
+    "unexpected_api_call": 29,
+    "incorrect_operator": 5,
+    "incorrect_intent": 2
+  },
+  "chatbot_source_breakdown": {
+    "regex": 938,
+    "fast_path": 3207,
+    "rule": 3
+  },
+  "original_question_performance": [
+    {
+      "test_id": "TRIP_001",
+      "original_question": "Show all currently active trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_002",
+      "original_question": "Display all running trips right now",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_003",
+      "original_question": "Display all running trips of today",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_004",
+      "original_question": "What trips are currently in transit?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_005",
+      "original_question": "Show all running Feeder trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_006",
+      "original_question": "Show active Air Network trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_007",
+      "original_question": "Show the count of sfc network schedule trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_008",
+      "original_question": "Show the count of sfc network intransit trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_009",
+      "original_question": "Show the count of Speed_truck schedule trips",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_010",
+      "original_question": "how many trips of Air network currently running",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_011",
+      "original_question": "Fetch current running trips for Empty feeder",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_012",
+      "original_question": "Show all active Pick Up trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_013",
+      "original_question": "Fetch current running trips for Pickup & delivery",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_014",
+      "original_question": "show current running trips for delivery",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_015",
+      "original_question": "how many active trips of Delivery with pick & delivery",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_016",
+      "original_question": "Generate the July 2026 report for all Secutrak devices",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_017",
+      "original_question": "Is this included cancel trips",
+      "source": "non_api",
+      "tested": 12,
+      "correct": 3,
+      "incorrect": 9,
+      "api_errors": 0,
+      "accuracy_pct": 25.0
+    },
+    {
+      "test_id": "TRIP_018",
+      "original_question": "Generate the July 2026 report for all Secutrak devices. only running & closed trips",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_019",
+      "original_question": "Generate the Aug 2026 report for all Secutrak devices",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_020",
+      "original_question": "show the count Aug 2026 report for all ICICI devices",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_021",
+      "original_question": "Generate the Wheelseye device report for April 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_022",
+      "original_question": "Generate the Wheelseye device report for July 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_023",
+      "original_question": "show the count Aug 2026 report for all ILGIC devices",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_024",
+      "original_question": "What is the count of trips of ILGIC GPS devices in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_025",
+      "original_question": "show the count Aug 2026 report for all ILGIC fixed elock devices",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_026",
+      "original_question": "What is the count of trips of ILGIC GPS devices in 15 Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_027",
+      "original_question": "Download all 3rd party device data for April 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_028",
+      "original_question": "show the count of vehicle which was running on wheelseye devices  in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 4,
+      "incorrect": 8,
+      "api_errors": 0,
+      "accuracy_pct": 33.33
+    },
+    {
+      "test_id": "TRIP_029",
+      "original_question": "Download all 3rd party device data for July 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_030",
+      "original_question": "show the count of the trip report for Aug 1, 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_031",
+      "original_question": "show the count of the valid trip report for Aug 1, 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_032",
+      "original_question": "Get the daily report for 05-08-2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_033",
+      "original_question": "Export all trip data for Aug 21st, 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_034",
+      "original_question": "How many trips are currently active for July 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_035",
+      "original_question": "How many trips are currently active for Sep 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_036",
+      "original_question": "List all distinct vehicles used in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_037",
+      "original_question": "How many unique vehicle are used for trip in July 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_038",
+      "original_question": "show the count of unique vehicles used in 15 jul2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_039",
+      "original_question": "Show total trip count for Aug 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_040",
+      "original_question": "Show total valid trip count for Aug 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_041",
+      "original_question": "How many total trips were completed in July 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_042",
+      "original_question": "How many total trips were completed in Sep 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_043",
+      "original_question": "Give me the overall number of trips in Jun 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_044",
+      "original_question": "What is the count of unique vehicles recorded in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_045",
+      "original_question": "What is the count of unique transporters recorded in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_046",
+      "original_question": "What is the count of unique transporters in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_047",
+      "original_question": "Show total number of unique transporters used in Jul 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_048",
+      "original_question": "How many vehicles had no GPS in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_049",
+      "original_question": "Compare Network vs Local trip counts for Non-GPS trips in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_050",
+      "original_question": "What is the breakdown of Non-GPS trips across Network or Intercity routes in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_051",
+      "original_question": "Show GPS trip counts for Empty feeder routes in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_052",
+      "original_question": "Show GPS trip counts for Empty shipment routes in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_053",
+      "original_question": "Show GPS trip counts for Empty shipment in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_054",
+      "original_question": "Show active Fixed GPS device count across Intercity trips in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_055",
+      "original_question": "What was the active device count for Fixed E-Lock trips on Intercity routes in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_056",
+      "original_question": "Show total count of portable E-Lock trips in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_057",
+      "original_question": "How many trips used Fixed GPS, Fixed E-Lock, and Portable E-Lock together Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_058",
+      "original_question": "Count Intercity trips that used Fixed GPS only in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_059",
+      "original_question": "How many Trips had Fixed GPS as the single device in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_060",
+      "original_question": "Show total Intercity trips running exclusively on Fixed GPS",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_061",
+      "original_question": "Show Intracity trip count for vehicles using both Fixed E-Lock and Portable E-Lock Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_062",
+      "original_question": "How many Intracity trips used the Fixed E-Lock plus Portable E-Lock combination Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_063",
+      "original_question": "Count total trips listed under No Any GPS device in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_064",
+      "original_question": "Show total count of trips without any GPS devices attached in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_065",
+      "original_question": "What is the total unique vehicle count for the Fixed GPS + Fixed E-Lock combination Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_066",
+      "original_question": "How many unique Intercity vehicles were equipped with Portable E-Locks In Aug 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_067",
+      "original_question": "What is the unique vehicle count for Non-GPS vehicles on Intracity routes in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_068",
+      "original_question": "Count unique vehicles operating Intracity trips with no GPS tracking in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_069",
+      "original_question": "Count unique vehicles operating Intercity trips with no GPS tracking in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_070",
+      "original_question": "List all unique vehicles used by transporter PRADEESH N V in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_071",
+      "original_question": "List vehicles used by transporter PRADEESH N V in August 2026 that have no GPS device",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 5,
+      "incorrect": 7,
+      "api_errors": 0,
+      "accuracy_pct": 41.67
+    },
+    {
+      "test_id": "TRIP_072",
+      "original_question": "List all active trips running right now for Feeder routes",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 1,
+      "incorrect": 11,
+      "api_errors": 0,
+      "accuracy_pct": 8.33
+    },
+    {
+      "test_id": "TRIP_073",
+      "original_question": "Show me all live trips on the Air Network",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_074",
+      "original_question": "How many Pick Up trips are running at this moment?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_075",
+      "original_question": "Give me a valid count of the Wheelseye report for Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_076",
+      "original_question": "Give me a full count of the Valid Wheelseye trip report for Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_077",
+      "original_question": "Fetch the total number of trips completed across all routes in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_078",
+      "original_question": "Fetch the total number of Valid trips completed across all routes in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_079",
+      "original_question": "Count all active vehicles operating on the field during Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_080",
+      "original_question": "Give me the total count of Non-GPS vehicles active in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_081",
+      "original_question": "Show active device status for Fixed GPS units on Intercity trips during Aug 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_082",
+      "original_question": "Show active device status for Fixed GPS units on Valid Intercity trips during Aug 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_083",
+      "original_question": "Count total trips listed under No device in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_084",
+      "original_question": "Count total valid trips listed under No device in Aug 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_085",
+      "original_question": "List all unique vehicles used by transporter INSTANT TRANSPORT SOLUTION (P) LTD in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_086",
+      "original_question": "List all unique vehicles used by transporter AAKASH LOGISTIC in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_087",
+      "original_question": "Need to show the count only for valid trips until the user asked to include cancel trips",
+      "source": "non_api",
+      "tested": 10,
+      "correct": 0,
+      "incorrect": 10,
+      "api_errors": 0,
+      "accuracy_pct": 0.0
+    },
+    {
+      "test_id": "TRIP_088",
+      "original_question": "How many unique vehicles operated across all trips in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_089",
+      "original_question": "How many trips were marked as high priority vs. standard in aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_090",
+      "original_question": "How many trips were marked as high priority in aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_091",
+      "original_question": "How many trips were closed automatically via Geofence in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_092",
+      "original_question": "How many trips were closed automatically via forcefull in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_093",
+      "original_question": "How many trips were cancelled in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_094",
+      "original_question": "How many trips occurred in each region in Aug 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_095",
+      "original_question": "How many total non-cancelled trips were recorded in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_096",
+      "original_question": "How many unique vehicles operated across all non-cancelled trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_097",
+      "original_question": "Which top 5 states generated the highest trip volumes in 23 to 24 nov 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_098",
+      "original_question": "How many trips were Intracity vs. Intercity in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_099",
+      "original_question": "What is the trip count across major route types in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_100",
+      "original_question": "How many trips were Speed_Truck, Empty, Comm/BZ-Out, or Comm/BZ-In in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_101",
+      "original_question": "How many trips used the top Fixed GPS vendors in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_102",
+      "original_question": "How many trips had a Fixed E-Lock assigned in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_103",
+      "original_question": "How many trips had a Fixed E-Lock assigned in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_104",
+      "original_question": "Which Fixed E-Lock vendors had the highest trip counts in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_105",
+      "original_question": "How many trips had a Portable E-Lock assigned in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_106",
+      "original_question": "How many trips had a Portable E-Lock assigned in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_107",
+      "original_question": "How many trips were recorded on the first day of the month (August 1, 2026)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_108",
+      "original_question": "How many trips operated on August 15, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_109",
+      "original_question": "Trips for sample vehicle TN12J9307 in August 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_110",
+      "original_question": "Total trips for the North region in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_111",
+      "original_question": "Total trips for the East region in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_112",
+      "original_question": "Total trips from BOB origin location in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_113",
+      "original_question": "Total trips where destination is BOB location in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_114",
+      "original_question": "Total trips on route DUB-NAH-GLH in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_115",
+      "original_question": "Total Intracity trips in August 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_116",
+      "original_question": "Total Intercity trips in August 2026",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_117",
+      "original_question": "Total Feeder type trips in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_118",
+      "original_question": "Total Fixed GPS inactive trips (No Connectivity) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_119",
+      "original_question": "Total Fixed GPS GPS NA trips in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_120",
+      "original_question": "Total Secutrak_TP GPS inactive trips in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_121",
+      "original_question": "Total Fixed E-Lock inactive trips (No Connectivity) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_122",
+      "original_question": "Total Fixed E-Lock NA trips in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_123",
+      "original_question": "Total Portable E-Lock inactive trips (No Connectivity) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_124",
+      "original_question": "Total Portable E-Lock NA trips in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_125",
+      "original_question": "Total trips with vehicle outside of master (Vehicle NA in Vehicle Master) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_126",
+      "original_question": "Total trips with route outside of master (Route NA in Network Module) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_127",
+      "original_question": "Total trips with fleet outside of master (Fleet NA in Network Module) in August 2026",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_128",
+      "original_question": "How many trips in August 2026 used Fixed GPS only (without Fixed E-Lock or Portable E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_129",
+      "original_question": "How many Intercity trips in August 2026 used Fixed GPS only (without any E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_130",
+      "original_question": "How many Intracity trips in August 2026 used Fixed GPS only (without any E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_131",
+      "original_question": "How many trips in August 2026 used all three devices together (Fixed GPS + Fixed E-Lock + Portable E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_132",
+      "original_question": "How many trips in August 2026 used both Fixed E-Lock and Portable E-Lock together?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_133",
+      "original_question": "How many Intracity trips in August 2026 used both Fixed E-Lock and Portable E-Lock together?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_134",
+      "original_question": "How many valid Intercity trips in August 2026 used both Fixed E-Lock and Portable E-Lock together?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_135",
+      "original_question": "How many valid Intracity vs. Intercity trips in August 2026 had no Fixed GPS device (GPS NA)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_136",
+      "original_question": "How many unique vehicles operated  trips in August 2026 with no Fixed GPS device (GPS NA)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_137",
+      "original_question": "How many unique vehicles operated  Intracity trips in August 2026 with no Fixed GPS device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_138",
+      "original_question": "How many unique vehicles operated  Intercity trips in August 2026 with no Fixed GPS device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_139",
+      "original_question": "How many unique vehicles used the Fixed GPS + Fixed E-Lock combination on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_140",
+      "original_question": "How many unique Intercity vehicles were equipped with Portable E-Locks on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_141",
+      "original_question": "How many trips used Wheelseye (wheelseye_bluedart) Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_142",
+      "original_question": "How many unique vehicles ran on Wheelseye Fixed GPS on trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_143",
+      "original_question": "How many trips used ILGIC Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_144",
+      "original_question": "How many trips used ILGIC Fixed E-Lock in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_145",
+      "original_question": "How many trips used Secutrak_TP Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_146",
+      "original_question": "How many trips used Fleetx (fleetx_bluedart) Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_147",
+      "original_question": "How many trips used Axestrack Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_148",
+      "original_question": "How many trips used Gtropy Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_149",
+      "original_question": "How many trips used Eicher Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_150",
+      "original_question": "How many trips used G-Trac Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_151",
+      "original_question": "How many trips used Ashok Leyland Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_152",
+      "original_question": "How many trips used Tata Motors Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_153",
+      "original_question": "How many trips used Kiasaint Fixed E-Lock in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_154",
+      "original_question": "How many trips used G-Trac Fixed E-Lock in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_155",
+      "original_question": "How many Intercity trips in August 2026 had Fixed E-Lock Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_156",
+      "original_question": "How many Intercity trips in August 2026 had Portable E-Lock Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_157",
+      "original_question": "How many trips in August 2026 had Fixed GPS Active",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_158",
+      "original_question": "How many trips in August 2026 had Fixed GPS connectivity on Empty route type trips?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_159",
+      "original_question": "is there any open trip of the vehicle GJ27TD6497",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_160",
+      "original_question": "how many trips are this week for the vehicle - GJ27TD6497",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_161",
+      "original_question": "last 10 days report for the vehicle - GJ27TD6497",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_162",
+      "original_question": "last month report for the vehicle - GJ27TD6497",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_163",
+      "original_question": "share the report of the shipment 12543311",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_164",
+      "original_question": "how many vehicle was on trip this month for the transporter - DIDAR SINGH",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_165",
+      "original_question": "Lis of the vehicle was on trip this month for the transporter - DIDAR SINGH",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_166",
+      "original_question": "After submitting a query, the cursor disappears from the chatbox. It should stay auto-focused so I can immediately type the next question.",
+      "source": "non_api",
+      "tested": 10,
+      "correct": 0,
+      "incorrect": 10,
+      "api_errors": 0,
+      "accuracy_pct": 0.0
+    },
+    {
+      "test_id": "TRIP_167",
+      "original_question": "How many unique transporters operated trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_168",
+      "original_question": "Which top 5 transporters recorded the highest trip volumes in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_169",
+      "original_question": "How many trips and unique vehicles were operated by transporter INSTANT TRANSPORT SOLUTION (P) LTD in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_170",
+      "original_question": "How many trips and unique vehicles were operated by transporter AAKASH LOGISTIC in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_171",
+      "original_question": "How many trips and unique vehicles were operated by transporter PRADEESH N V in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_172",
+      "original_question": "How many trips in August 2026 had no Transporter assigned ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_173",
+      "original_question": "How many trips in August 2026 were closed by Primary, Secondary, vs. Tertiary Close By Device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_174",
+      "original_question": "How many trips in August 2026 recorded Fixed GPS distance exceeding 250 km ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_175",
+      "original_question": "How many trips and unique vehicles operated on August 2, 2026 ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_176",
+      "original_question": "How many trips and unique vehicles operated on August 3, 2026 ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_177",
+      "original_question": "How many trips and unique vehicles operated on August 4, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_178",
+      "original_question": "How many trips and unique vehicles operated on August 6, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_179",
+      "original_question": "How many trips and unique vehicles operated on August 7, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_180",
+      "original_question": "How many trips and unique vehicles operated on August 10, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_181",
+      "original_question": "How many trips were completed on August 1, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_182",
+      "original_question": "How many trips were completed on August 5, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_183",
+      "original_question": "How many trips were completed on August 15, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_184",
+      "original_question": "How many trips were completed on August 31, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_185",
+      "original_question": "How many distinct vehicles operated trips on August 2, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_186",
+      "original_question": "How many distinct vehicles operated trips on August 14, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_187",
+      "original_question": "How many distinct vehicles operated trips on August 16, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_188",
+      "original_question": "How many distinct vehicles operated trips on August 21, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_189",
+      "original_question": "How many trips had Fixed GPS Active status on August 3, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_190",
+      "original_question": "How many trips had Fixed GPS Active status on August 6, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_191",
+      "original_question": "How many trips had Fixed GPS Active status on August 19, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_192",
+      "original_question": "How many trips had Fixed GPS Active status on August 27, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_193",
+      "original_question": "How many trips operated in the NORTH region on August 5, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_194",
+      "original_question": "How many trips operated in the WEST region on August 15, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_195",
+      "original_question": "How many trips used Secutrak GPS on August 1, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_196",
+      "original_question": "How many trips used Secutrak_TP GPS on August 1, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_197",
+      "original_question": "How many trips closed via Geofence-1 on August 31, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_198",
+      "original_question": "How many trips had Fixed GPS No Connectivity on August 16, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_199",
+      "original_question": "How many trips had Fixed GPS NA on August 16, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_200",
+      "original_question": "How many trips were recorded during the first seven days of August 2026 (August 1–7, 2026)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_201",
+      "original_question": "How many trips were recorded during the last seven days of August 2026 (August 25–31, 2026)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_202",
+      "original_question": "How many trips occurred across August 14, 2026 and August 15, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_203",
+      "original_question": "How many trips occurred across August 22, 2026 and August 23, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_204",
+      "original_question": "How many  trips operated across the first three days of August 2026 (August 1–3, 2026)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_205",
+      "original_question": "How many  trips operated across August 4–6, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_206",
+      "original_question": "How many  trips had Fixed GPS Active across August 1, 2026 and August 2, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_207",
+      "original_question": "How many  trips had Fixed GPS Active across August 3, 2026 and August 4, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_208",
+      "original_question": "How many  trips had Fixed GPS Active across August 6, 2026 and August 7, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_209",
+      "original_question": "How many  trips had Fixed GPS Active across August 21, 2026 and August 22, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_210",
+      "original_question": "How many trips were recorded during the mid-month window of August 8–24, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_211",
+      "original_question": "How many unique vehicles operated trips during August 1–7, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_212",
+      "original_question": "How many unique vehicles operated trips during August 25–31, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_213",
+      "original_question": "How many  trips were recorded in the NORTH region during August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_214",
+      "original_question": "How many  trips were recorded in the WEST region during August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_215",
+      "original_question": "How many  trips were recorded in the SOUTH region during August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_216",
+      "original_question": "How many  trips were recorded in the EAST region during August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_217",
+      "original_question": "How many distinct active vehicles operated across all  trips in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_218",
+      "original_question": "How many  trips in August 2026 occurred across NORTH and WEST regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_219",
+      "original_question": "How many  trips in August 2026 occurred across NORTH and SOUTH regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_220",
+      "original_question": "How many  trips in August 2026 occurred across WEST and SOUTH regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_221",
+      "original_question": "How many  trips in August 2026 occurred across SOUTH and EAST regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_222",
+      "original_question": "How many  Feeder trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_223",
+      "original_question": "How many  AIR_Network trips were completed in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_224",
+      "original_question": "How many  SFC_Network trips were completed in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_225",
+      "original_question": "How many  Speed_Truck trips were completed in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_226",
+      "original_question": "How many  Delivery trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_227",
+      "original_question": "How many  Pick Up trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_228",
+      "original_question": "How many  Pick Up & Delivery trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_229",
+      "original_question": "How many  Empty trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_230",
+      "original_question": "How many  Comm/BZ-Out trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_231",
+      "original_question": "How many  Comm/BZ-In trips were completed in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_232",
+      "original_question": "How many  Intracity trips were recorded in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_233",
+      "original_question": "How many  Intercity trips were recorded in August 2026?",
+      "source": "regex",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_234",
+      "original_question": "How many  trips in August 2026 belonged to Feeder and AIR_Network combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_235",
+      "original_question": "How many  trips in August 2026 belonged to Feeder and Delivery combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_236",
+      "original_question": "How many  trips in August 2026 belonged to Feeder and SFC_Network combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_237",
+      "original_question": "How many  trips in August 2026 belonged to AIR_Network and SFC_Network combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_238",
+      "original_question": "How many  trips in August 2026 were closed with status Close (Forcefull)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_239",
+      "original_question": "How many  trips in August 2026 closed automatically via any Geofence method?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_240",
+      "original_question": "How many  trips in August 2026 were marked as High Priority ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_241",
+      "original_question": "How many  trips in August 2026 were marked as Standard Priority ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_242",
+      "original_question": "How many  trips in August 2026 were closed by Primary Close By Device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_243",
+      "original_question": "How many  trips in August 2026 were closed by Secondary Close By Device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_244",
+      "original_question": "How many  trips in August 2026 were closed by Tertiary Close By Device?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_245",
+      "original_question": "How many  trips in August 2026 had Fixed GPS status as No Connectivity?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_246",
+      "original_question": "How many  trips in August 2026 had Fixed GPS status as GPS NA?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_247",
+      "original_question": "How many August 2026 trips had an Active Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_248",
+      "original_question": "How many  trips in August 2026 had Fixed E-Lock status as No Connectivity?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_249",
+      "original_question": "How many  trips in August 2026 had not installed Fixed E-Lock ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_250",
+      "original_question": "How many  trips in August 2026 had Portable E-Lock status as Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_251",
+      "original_question": "How many  trips in August 2026 had Portable E-Lock status as No Connectivity?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_252",
+      "original_question": "How many  trips in August 2026 had Portable E-Lock status as NA?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_253",
+      "original_question": "How many  Intercity trips in August 2026 had Fixed GPS Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_254",
+      "original_question": "How many  Intracity trips in August 2026 had Fixed GPS Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_255",
+      "original_question": "How many  Intracity trips in August 2026 had no Fixed GPS device (GPS NA)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_256",
+      "original_question": "How many  Intercity trips in August 2026 had no Fixed GPS device (GPS NA)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_257",
+      "original_question": "How many  trips in August 2026 used Fixed GPS exclusively without any E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_258",
+      "original_question": "How many  Intercity trips in August 2026 used Fixed GPS exclusively without any E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_259",
+      "original_question": "How many  Intracity trips in August 2026 used Fixed GPS exclusively without any E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_260",
+      "original_question": "How many  trips in August 2026 used Fixed E-Lock exclusively (without Fixed GPS or Portable E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_261",
+      "original_question": "How many  trips in August 2026 used Fixed GPS, Fixed E-Lock, and Portable E-Lock simultaneously?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_262",
+      "original_question": "How many  trips in August 2026 used both Fixed E-Lock and Portable E-Lock without Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_263",
+      "original_question": "How many  Intracity trips in August 2026 used both Fixed E-Lock and Portable E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_264",
+      "original_question": "How many  Intercity trips in August 2026 used both Fixed E-Lock and Portable E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_265",
+      "original_question": "How many  trips in August 2026 used Portable E-Lock exclusively (without Fixed GPS or Fixed E-Lock)?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_266",
+      "original_question": "How many unique vehicles operated  trips without Fixed GPS (GPS NA) in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_267",
+      "original_question": "How many unique vehicles operated  Intracity trips without Fixed GPS (GPS NA) in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_268",
+      "original_question": "How many unique vehicles used the Fixed GPS + Fixed E-Lock combination on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_269",
+      "original_question": "How many unique Intercity vehicles carried Portable E-Locks on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_270",
+      "original_question": "How many  Empty route trips in August 2026 had Fixed GPS Active?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_271",
+      "original_question": "How many  Empty route trips in August 2026 had Fixed GPS No Connectivity?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_272",
+      "original_question": "How many  Empty route trips in August 2026 had Fixed GPS NA?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_273",
+      "original_question": "How many  Empty route trips in August 2026 had a Fixed GPS unit installed ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_274",
+      "original_question": "How many  trips in August 2026 were tracked by wheelseye_bluedart Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_275",
+      "original_question": "How many  trips in August 2026 were tracked by Secutrak_TP Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_276",
+      "original_question": "How many  trips in August 2026 were tracked by fleetx Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_277",
+      "original_question": "How many  trips in August 2026 were tracked by Axestrack Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_278",
+      "original_question": "How many  trips in August 2026 were tracked by eicher Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_279",
+      "original_question": "How many  trips in August 2026 were tracked by Gtropy Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_280",
+      "original_question": "How many  trips in August 2026 were tracked by g-trac Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_281",
+      "original_question": "How many  trips in August 2026 were tracked by Wheelseye Fixed GPS with GPS Active status?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_282",
+      "original_question": "How many  trips in August 2026 were tracked by Wheelseye Fixed GPS with No Connectivity status?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_283",
+      "original_question": "How many unique vehicles operated  trips using Wheelseye Fixed GPS in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_284",
+      "original_question": "How many  trips in August 2026 used Kiasaint Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_285",
+      "original_question": "How many  trips in August 2026 used g-trac  Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_286",
+      "original_question": "How many  trips in August 2026 used Lynkit Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_287",
+      "original_question": "How many  trips in August 2026 used Lynkit Portable E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 9,
+      "incorrect": 3,
+      "api_errors": 0,
+      "accuracy_pct": 75.0
+    },
+    {
+      "test_id": "TRIP_288",
+      "original_question": "How many  trips in August 2026 were tracked by ashokleyland Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_289",
+      "original_question": "How many  trips in August 2026 were tracked by tatamotors Fixed GPS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_290",
+      "original_question": "How many  trips in August 2026 had a vehicle outside the Vehicle Master?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_291",
+      "original_question": "How many unique transporters operated  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_292",
+      "original_question": "How many  trips in August 2026 had no Transporter?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_293",
+      "original_question": "How many  trips in August 2026 were operated by transporter LOCALCASH?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_294",
+      "original_question": "How many  trips in August 2026 were operated by transporter BWH CASH CONTRACTORS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_295",
+      "original_question": "How many  trips in August 2026 were operated by transporter DINESH TEMPO SERVICE?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_296",
+      "original_question": "How many  trips in August 2026 were operated by transporter CCU CASH CONTRACTORS?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_297",
+      "original_question": "How many  trips in August 2026 were operated by transporter D ROY ENTERPRISE?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_298",
+      "original_question": "How many  trips in August 2026 were operated by the top 5 transporters combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_299",
+      "original_question": "How many  trips in August 2026 were operated by transporter INSTANT TRANSPORT SOLUTION (P) LTD?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_300",
+      "original_question": "How many unique vehicles were deployed by transporter INSTANT TRANSPORT SOLUTION (P) LTD on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_301",
+      "original_question": "How many  trips in August 2026 were operated by transporter AAKASH LOGISTIC?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_302",
+      "original_question": "How many unique Branches recorded  trips in 24 to 25 Nov 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_303",
+      "original_question": "How many  trips in 24 to 25 Nov 2026 were recorded under Branch BLR?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_304",
+      "original_question": "How many  trips in 24 to 25 Nov 2026 were recorded under Branch NBM?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_305",
+      "original_question": "How many unique Areas recorded  trips in 24 to 25 Nov 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_306",
+      "original_question": "How many  trips in 24 to 25 Nov 2026 were recorded under Area PNQ?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 12,
+      "incorrect": 0,
+      "api_errors": 0,
+      "accuracy_pct": 100.0
+    },
+    {
+      "test_id": "TRIP_307",
+      "original_question": "How many  trips in August 2026 originated from location BOB?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_308",
+      "original_question": "How many  trips in August 2026 terminated at destination location BOB?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_309",
+      "original_question": "How many  trips in August 2026 originated from location MHP?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_310",
+      "original_question": "How many  trips in August 2026 terminated at destination location MHP?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_311",
+      "original_question": "How many  Feeder trips originated from location BOB in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_312",
+      "original_question": "How many  Delivery trips originated from location BOB in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_313",
+      "original_question": "How many  Pick Up trips originated from location BOB in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_314",
+      "original_question": "How many unique origin locations were there in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_315",
+      "original_question": "How many unique destination locations were there in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_316",
+      "original_question": "How many unique routes were utilized across  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_317",
+      "original_question": "How many distinct vehicles operated trips on August 1, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_318",
+      "original_question": "How many distinct vehicles operated trips on August 5, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_319",
+      "original_question": "How many distinct vehicles operated trips on August 23, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_320",
+      "original_question": "How many trips had Fixed GPS Active status on August 1, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_321",
+      "original_question": "How many trips had Fixed GPS Active status on August 14, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_322",
+      "original_question": "How many  trips operated on August 1, 2026 and August 2, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_323",
+      "original_question": "How many  trips operated on August 6, 2026 and August 7, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_324",
+      "original_question": "How many  trips operated on August 30, 2026 and August 31, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_325",
+      "original_question": "How many  trips had Fixed GPS Active across August 14, 2026 and August 15, 2026 combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_326",
+      "original_question": "How many  trips in August 2026 occurred across NORTH and EAST regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_327",
+      "original_question": "How many  trips in August 2026 occurred across WEST and EAST regions combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_328",
+      "original_question": "How many  trips in August 2026 belonged to Comm/BZ-Out and Comm/BZ-In combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_329",
+      "original_question": "How many  trips in August 2026 used Secutrak_TP Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_330",
+      "original_question": "How many  trips in August 2026 used ILGIC Fixed E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_331",
+      "original_question": "How many  trips in August 2026 used ILGIC Portable E-Lock?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_332",
+      "original_question": "How many unique vehicles operated  Intercity trips without Fixed GPS (GPS NA) in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_333",
+      "original_question": "How many unique vehicles were deployed by transporter AAKASH LOGISTIC on  trips in August 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_334",
+      "original_question": "How many  trips in August 2026 were operated by transporter PRADEESH N V?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 6,
+      "incorrect": 6,
+      "api_errors": 0,
+      "accuracy_pct": 50.0
+    },
+    {
+      "test_id": "TRIP_335",
+      "original_question": "How many  trips in August 2026 were operated by LOCALCASH and BWH CASH CONTRACTORS combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_336",
+      "original_question": "How many  trips in August 2026 were operated by LOCALCASH and DINESH TEMPO SERVICE combined?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 7,
+      "incorrect": 5,
+      "api_errors": 0,
+      "accuracy_pct": 58.33
+    },
+    {
+      "test_id": "TRIP_337",
+      "original_question": "How many trips were completed on August 2, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_338",
+      "original_question": "How many trips were completed on 7-8-2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_339",
+      "original_question": "How many distinct vehicles operated trips on August 6, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_340",
+      "original_question": "How many distinct vehicles operated trips on 10/8/2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_341",
+      "original_question": "How many distinct vehicles operated trips on August 12, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 10,
+      "incorrect": 2,
+      "api_errors": 0,
+      "accuracy_pct": 83.33
+    },
+    {
+      "test_id": "TRIP_342",
+      "original_question": "How many trips had Fixed GPS Active status on August 12, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_343",
+      "original_question": "How many trips had Fixed GPS Active status on August 17, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_344",
+      "original_question": "How many  trips operated across August 21–23, 2026?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 11,
+      "incorrect": 1,
+      "api_errors": 0,
+      "accuracy_pct": 91.67
+    },
+    {
+      "test_id": "TRIP_345",
+      "original_question": "How many vehicle in August 2026 had no Transporter?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    },
+    {
+      "test_id": "TRIP_346",
+      "original_question": "list of the vehicle in August 2026 had no Transporter?",
+      "source": "fast_path",
+      "tested": 12,
+      "correct": 8,
+      "incorrect": 4,
+      "api_errors": 0,
+      "accuracy_pct": 66.67
+    }
+  ]
+}

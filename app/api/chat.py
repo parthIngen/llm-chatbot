@@ -18,6 +18,7 @@ from app.llm.response_generator import ResponseGenerator
 from app.tools.router import ToolRouter, UnsupportedIntentError
 from app.services.excel_service import generate_trips_excel, EXPORTS_DIR
 from app.utils.logger import log_request_received, log_error, logger, set_request_context, reset_request_context
+from app.utils.query_preprocessor import normalize_query_text
 from app.utils.request_logger import get_current_trace
 from app.llm.client import LLMRateLimitError
 from app.nlp.routing_engine import get_routing_engine, RouteTier
@@ -317,8 +318,10 @@ async def chat_endpoint(
                 query_payload=entities if entities else None
             ))
 
+        normalized_message = normalize_query_text(request.message)
+
         # Check if we should ask for clarification between closed/completed and current running trips
-        if intent == "trip_report" and should_ask_running_trips_clarification(request.message):
+        if intent == "trip_report" and should_ask_running_trips_clarification(normalized_message):
             is_answering_clarification = False
             if request.history:
                 last_msg = request.history[-1]
@@ -348,7 +351,7 @@ async def chat_endpoint(
 
             # Check if this is a currently-active/live trip query (tripStatus = "Active" or "Running").
             # Active trips are live by definition and do not require a historical date range.
-            is_past_running = bool(re.search(r'\b(?:was\s+running|were\s+running|had\s+been\s+running|operated)\b', request.message.lower()))
+            is_past_running = bool(re.search(r'\b(?:was\s+running|were\s+running|had\s+been\s+running|operated)\b', normalized_message.lower()))
             is_active_trip_query = (not is_past_running) and (
                 any(
                     isinstance(f, dict)
@@ -358,7 +361,7 @@ async def chat_endpoint(
                 ) or bool(re.search(
                     r'\b(?:in[\s-]transit|transit|running|currently\s+active'
                     r'|sfc[\s-]+network[\s-]+schedule|sfc[\s-]+schedule)\b',
-                    request.message.lower()
+                    normalized_message.lower()
                 ))
             )
 
