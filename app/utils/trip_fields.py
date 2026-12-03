@@ -35,7 +35,7 @@ SELECT_COLUMN_LABELS: Dict[str, str] = {
 }
 
 SELECT_FIELD_API_ALIASES: Dict[str, Tuple[str, ...]] = {
-    "shipmentNo": ("shipmentNo", "shipment_no", "shipmentno", "shipmentNumber"),
+    "shipmentNo": ("shipmentNo", "shipment_no", "shipmentno", "shipmentNumber", "tripId", "trip_id", "tripid"),
     "tripId": ("tripId", "trip_id", "tripid"),
     "fleetId": ("fleetId", "FleetId", "fleet_id", "fleetid"),
     "ATA": ("ATA", "ata", "actual_destination_arrival_time", "actualDestinationArrivalTime"),

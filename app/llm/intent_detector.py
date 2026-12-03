@@ -2228,8 +2228,7 @@ def detect_unique_or_list_field(message: str) -> Optional[str]:
 
 _SELECT_FIELD_PATTERNS = [
     ("shipmentMethod", re.compile(r'\b(?:shipment\s*methods?|shipmentmethod|shipment_method|feeder\s*types?)\b', re.IGNORECASE)),
-    ("shipmentNo", re.compile(r'\b(?:shipment\s*(?:no\.?|numbers?|num|id|#)|shipmentno|shipment_no|docket\s*(?:no\.?|numbers?|id)|awb\s*(?:no\.?|numbers?|id))\b', re.IGNORECASE)),
-    ("tripId", re.compile(r'\b(?:trip\s*ids?|tripid|trip_id)\b', re.IGNORECASE)),
+    ("shipmentNo", re.compile(r'\b(?:shipment\s*(?:no\.?|numbers?|num|id|#)|shipmentno|shipment_no|trip\s*ids?|tripid|trip_id|docket\s*(?:no\.?|numbers?|id)|awb\s*(?:no\.?|numbers?|id))\b', re.IGNORECASE)),
     ("fleetId", re.compile(r'\b(?:f(?:l)?eet\s*ids?|f(?:l)?eetid|fleet_id)\b', re.IGNORECASE)),
     ("vehicleNo", re.compile(r'\b(?:vehicle\s*(?:no\.?|numbers?|num|id|reg(?:istration)?(?:\s*no\.?)?)|vehiclenumbers?|vehicleno|vehicle_no|vehicles?)\b', re.IGNORECASE)),
     ("Transporter", re.compile(r'\b(?:transporters?(?:\s*names?)?|transporter_name|carriers?|contractors?)\b', re.IGNORECASE)),
@@ -2256,7 +2255,7 @@ _SELECT_FIELD_PATTERNS = [
     ("vendor", re.compile(r'\b(?:device\s*vendors?|vendors?)\b', re.IGNORECASE)),
 ]
 
-_PROJECTION_ID_FIELDS = {"shipmentNo", "tripId", "fleetId", "ATA", "ATD", "driverName", "driverMobile"}
+_PROJECTION_ID_FIELDS = {"shipmentNo", "fleetId", "ATA", "ATD", "driverName", "driverMobile"}
 
 
 def extract_select_fields(message: str) -> List[str]:
