@@ -65,9 +65,9 @@ SELECT_FIELD_API_ALIASES: Dict[str, Tuple[str, ...]] = {
     "FixedELock": ("FixedELock", "fixed_elock_status", "fixedelock"),
     "PortableELock": ("PortableELock", "portable_elock_status", "portableelock"),
     "vendor": ("vendor", "vendor_name"),
-    "vendorgps": ("vendorgps", "vendor_gps", "vendorGps"),
-    "vendorfixedelock": ("vendorfixedelock", "vendor_fixed_elock", "vendorFixedElock"),
-    "vendorportableelock": ("vendorportableelock", "vendor_portable_elock", "vendorPortableElock"),
+    "vendorgps": ("vendorgps", "gps_vendor_name", "gpsVendorName", "vendor_gps", "vendorGps"),
+    "vendorfixedelock": ("vendorfixedelock", "gps_vendor2", "gpsVendor2", "vendor_fixed_elock", "vendorFixedElock"),
+    "vendorportableelock": ("vendorportableelock", "gps_vendor3", "gpsVendor3", "vendor_portable_elock", "vendorPortableElock"),
 }
 
 
