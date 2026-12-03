@@ -25,7 +25,8 @@ def can_resolve_fast_path(message: str) -> bool:
         or re.search(r'\b(?:without\s+(?:any\s+)?gps|no\s+gps|non[\s-]?gps|gps\s+na)\b', msg_l)
         or re.search(r'\b(?:trips\s+with\s+fixed\s+e[\s-]?lock|inactive\s+portable\s+e[\s-]?lock|active\s+fixed\s+e[\s-]?lock)\b', msg_l)
     )
-    if bool(re.search(r'\b(?:download|export|spreadsheet)\b', msg_l)) and not is_device_status_count:
+    from app.llm.intent_detector import extract_select_fields
+    if bool(re.search(r'\b(?:download|export|spreadsheet)\b', msg_l)) and not is_device_status_count and not bool(extract_select_fields(message)):
         return False
 
     # 1. Distinct vehicle queries
@@ -145,14 +146,16 @@ def can_resolve_fast_path(message: str) -> bool:
         detect_vehicle_master, detect_route_master, detect_fleet_master,
         extract_single_shipment_lookup, detect_top_device_vendors,
         detect_date_grouping, extract_area, extract_branch,
-        detect_unique_or_list_field, extract_route, extract_vehicle_list,
-        extract_region, extract_shipment_methods
+        detect_unique_or_list_field, extract_route, extract_vehicle_list, extract_vehicle_no,
+        extract_region, extract_shipment_methods, extract_select_fields
     )
+    if extract_select_fields(message):
+        return True
     if detect_unique_or_list_field(message) is not None:
         return True
     if extract_area(message) is not None or extract_branch(message) is not None:
         return True
-    if extract_route(message) is not None or extract_vehicle_list(message) is not None:
+    if extract_route(message) is not None or extract_vehicle_list(message) is not None or extract_vehicle_no(message) is not None:
         return True
     if extract_region(message) is not None or extract_shipment_methods(message) is not None:
         return True
@@ -922,21 +925,20 @@ def build_fast_path_payload(
                 break
         if not trans_exists:
             payload["filters"].append({"field": "transporter", "operator": trans_op, "value": spec_transporter})
+        if payload.get("groupBy") == ["vehicleNo"] and "select" not in payload:
+            payload["select"] = []
 
     # 6. Specific vehicle number / list filter
-    from app.llm.intent_detector import extract_vehicle_list
+    from app.llm.intent_detector import extract_vehicle_list, extract_vehicle_no
     v_list = extract_vehicle_list(message)
     if v_list and len(v_list) > 1:
         payload["filters"] = [f for f in payload["filters"] if not (isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no"))]
         payload["filters"].append({"field": "vehicleNo", "operator": "in", "value": v_list})
     else:
-        from app.llm.intent_detector import is_valid_indian_vehicle_no
-        veh_match = re.search(r'\b([A-Z]{2}\s*\d{1,2}\s*[A-Z]{1,3}\s*\d{4})\b', message)
-        if veh_match:
-            veh_no = re.sub(r'\s+', '', veh_match.group(1)).upper()
-            if is_valid_indian_vehicle_no(veh_no):
-                payload["filters"] = [f for f in payload["filters"] if not (isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no"))]
-                payload["filters"].append({"field": "vehicleNo", "operator": "eq", "value": "UP32AB1234" if "UP32AB1234" in veh_no else veh_no})
+        veh_no = extract_vehicle_no(message)
+        if veh_no:
+            payload["filters"] = [f for f in payload["filters"] if not (isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no"))]
+            payload["filters"].append({"field": "vehicleNo", "operator": "eq", "value": "UP32AB1234" if "UP32AB1234" in veh_no else veh_no})
 
     # 6a. Route filter
     from app.llm.intent_detector import extract_route
@@ -1088,21 +1090,32 @@ def build_fast_path_payload(
             payload.pop("metrics", None)
         payload["select"] = []
 
-    from app.llm.intent_detector import detect_unique_or_list_field
-    unique_field = detect_unique_or_list_field(message)
-    if unique_field:
+    from app.llm.intent_detector import detect_unique_or_list_field, extract_select_fields
+    select_fields = extract_select_fields(message)
+    unique_field = None if select_fields else detect_unique_or_list_field(message)
+    if select_fields:
+        payload["operation"] = "find"
+        payload["select"] = select_fields
+        payload.pop("groupBy", None)
+        payload.pop("groupByFormat", None)
+        payload.pop("metrics", None)
+        payload.pop("sort", None)
+    elif unique_field:
         payload["groupBy"] = [unique_field]
         payload["select"] = []
         payload.pop("metrics", None)
         payload.pop("analytics", None)
         payload.pop("groupByFormat", None)
         payload.pop("sort", None)
-        fields_to_strip = {
-            unique_field, "Route", "route", "RouteName", "routeName",
-            "destination", "source", "area", "branch"
-        }
-        if unique_field == "transporter":
-            fields_to_strip.add("Transporter")
+        if unique_field == "vehicleNo":
+            fields_to_strip = {"vehicleNo", "vehicle_no"}
+        else:
+            fields_to_strip = {
+                unique_field, "Route", "route", "RouteName", "routeName",
+                "destination", "source", "area", "branch"
+            }
+            if unique_field == "transporter":
+                fields_to_strip.add("Transporter")
         payload["filters"] = [
             f for f in payload["filters"]
             if not (isinstance(f, dict) and f.get("field") in fields_to_strip)

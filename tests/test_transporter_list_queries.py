@@ -57,6 +57,9 @@ def test_extract_specific_transporter_ignores_clauses_and_list_subjects(query):
         ("List all unique vehicles used by transporter PRADEESH N V in August 2026", "PRADEESH N V"),
         ("Lis of the vehicle was on trip this month for the transporter - DIDAR SINGH", "DIDAR SINGH"),
         ("How many trips in August 2026 were operated by transporter AAKASH LOGISTIC?", "AAKASH LOGISTIC"),
+        ("list of vehicles for transporter SAI TRADE CARRIERS running today", "SAI TRADE CARRIERS"),
+        ("how many vehicles of transporter SAI TRADE CARRIERS are running today", "SAI TRADE CARRIERS"),
+        ("trips operated by SAI TRADE CARRIERS last month", "SAI TRADE CARRIERS"),
     ],
 )
 def test_extract_specific_transporter_preserves_real_names(query, expected):
@@ -238,3 +241,92 @@ def test_vehicle_list_and_completed_trip_regressions_preserved():
 
     assert r3.status_code == 200
     assert {"field": "tripStatus", "operator": "eq", "value": "closed"} in r3.json()["query_payload"]["filters"]
+
+
+def test_transporter_vehicles_running_today_trims_trailing_clause():
+    t0, t1 = _today_bounds()
+    query = "list of vehicles for transporter SAI TRADE CARRIERS running today"
+
+    with patch("app.tools.trip_tool.TripTool.execute", new=AsyncMock(return_value={"success": True, "data": []})):
+        resp = client.post(
+            "/api/v1/chat",
+            json={
+                "message": query,
+                "history": [],
+                "AccessToken": "dummy",
+                "session_id": "test-sai-trade-carriers-running-today",
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "fast_path"
+    assert body["query_payload"] == {
+        "entity": "trip",
+        "operation": "count",
+        "filters": [
+            {"field": "groupId", "operator": "eq", "value": "0041"},
+            {"field": "tripStatus", "operator": "eq", "value": "running"},
+            {"field": "runDate", "operator": "gte", "value": t0},
+            {"field": "runDate", "operator": "lte", "value": t1},
+            {"field": "transporter", "operator": "eq", "value": "SAI TRADE CARRIERS"},
+        ],
+        "select": [],
+        "groupBy": ["vehicleNo"],
+        "metrics": [
+            {
+                "field": "vehicleNo",
+                "function": "countDistinct",
+                "alias": "uniqueVehicleCount",
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "list of vehicle running in north region today",
+        "show all vehicles running in north region today",
+        "which vehicles are running in north region today",
+    ],
+)
+def test_vehicle_list_in_region_running_today(query):
+    t0, t1 = _today_bounds()
+
+    with patch("app.tools.trip_tool.TripTool.execute", new=AsyncMock(return_value={"success": True, "data": [{"vehicleNo": "DL01AB1234"}, {"vehicleNo": "HR55XY9876"}]})):
+        resp = client.post(
+            "/api/v1/chat",
+            json={
+                "message": query,
+                "history": [],
+                "AccessToken": "dummy",
+                "session_id": f"test-veh-list-{abs(hash(query))}",
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "fast_path"
+    assert body["query_payload"] == {
+        "entity": "trip",
+        "operation": "count",
+        "filters": [
+            {"field": "groupId", "operator": "eq", "value": "0041"},
+            {"field": "tripStatus", "operator": "eq", "value": "running"},
+            {"field": "runDate", "operator": "gte", "value": t0},
+            {"field": "runDate", "operator": "lte", "value": t1},
+            {"field": "region", "operator": "eq", "value": "North"},
+        ],
+        "select": [],
+        "groupBy": ["vehicleNo"],
+    }
+    assert "DL01AB1234" in body["reply"]
+    assert "HR55XY9876" in body["reply"]
+
+
+def test_distinct_vehicles_query_preserves_metrics():
+    ref = datetime.datetime(2026, 12, 3, 12, 0, 0)
+    payload = build_fast_path_payload("List all distinct vehicles used in Aug 2026", reference_now=ref)
+    assert payload["groupBy"] == ["vehicleNo"]
+    assert payload["metrics"] == [
+        {"field": "vehicleNo", "function": "countDistinct", "alias": "uniqueVehicleCount"}
+    ]

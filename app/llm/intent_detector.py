@@ -838,6 +838,37 @@ def is_top_transporters_query(text: str) -> bool:
         or (re.search(r'\btransporters?\b', text_l) and re.search(r'\b(?:highest|top\s*\d*|maximum)\s+trip\s+volumes?\b', text_l))
     )
 
+_TRANSPORTER_TRAILING_SPLIT_RE = re.compile(
+    r'(?:^|\s+)(?:'
+    r'in|for|from|during|between|with|without|having|on|where|whose|who|whom|that|which|when|dated?|across|throughout|under|about|regarding|vs\.?|versus'
+    r'|currently|presently|right\s+now|today|yesterday|tomorrow'
+    r'|(?:last|this|current|past|previous|next)\s+(?:week|month|year|\d+\s+days?)'
+    r'|(?:in[\s-]?transit|intransit|running|active|closed|completed|cancell?ed|operating|operated|deployed|used|scheduled)'
+    r'|are|were|was|have|has|had|trips?|vehicles?|combined|together'
+    r'|january|february|march|april|may|june|july|august|september|october|november|december'
+    r'|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec'
+    r'|\d{4}(?:[-/.]\d{1,2}[-/.]\d{1,2})?|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}'
+    r')\b',
+    re.IGNORECASE,
+)
+
+
+def _trim_transporter_candidate(candidate: str) -> str:
+    """Strip trailing clause/status/temporal tokens and validate a candidate transporter name."""
+    if not candidate:
+        return ""
+    cleaned = re.sub(r'^(?:used\s+by|belonging\s+to|of)\s+', '', candidate.strip(), flags=re.IGNORECASE).strip()
+    cleaned = _TRANSPORTER_TRAILING_SPLIT_RE.split(cleaned, maxsplit=1)[0]
+    cleaned = cleaned.strip(".,;: \t\r\n-–—?")
+    tokens = cleaned.lower().split()
+    first_word = tokens[0] if tokens else ""
+    if not cleaned or len(cleaned) <= 1:
+        return ""
+    if cleaned.lower() in _TRANSPORTER_STOP_WORDS or first_word in _TRANSPORTER_STOP_WORDS:
+        return ""
+    return cleaned
+
+
 def extract_specific_transporter(text: str) -> str | list[str] | None:
     """Extract specific transporter name(s) from user message if mentioned."""
     if is_top_transporters_query(text):
@@ -877,15 +908,8 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     )
     if m_multi:
         raw_list = m_multi.group(1)
-        items = [
-            re.sub(r'\s+(?:combined|together)\b', '', x, flags=re.IGNORECASE).strip(' ?.,')
-            for x in re.split(r'[,]|(?:\s+and\s+)', raw_list)
-        ]
-        items = [
-            re.sub(r'\s+(?:in|for|from|during|between|with|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', x, flags=re.IGNORECASE).strip(' ?.,')
-            for x in items
-        ]
-        items = [x for x in items if x and x.lower() not in _TRANSPORTER_STOP_WORDS and len(x) > 1]
+        items = [_trim_transporter_candidate(x) for x in re.split(r'[,]|(?:\s+and\s+)', raw_list)]
+        items = [x for x in items if x]
         if len(items) > 1:
             return items
         elif len(items) == 1:
@@ -899,11 +923,9 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     )
     m_comb = re.search(combined_pat, text, re.IGNORECASE)
     if m_comb:
-        t1 = m_comb.group(1).strip()
-        t2 = m_comb.group(2).strip()
-        t2 = re.sub(r'\s+(?:combined|together)\b', '', t2, flags=re.IGNORECASE).strip(' ?.,')
-        t2 = re.sub(r'\s+(?:in|for|from|during|between|with|on)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', t2, flags=re.IGNORECASE).strip(' ?.,')
-        if t1.lower() not in _TRANSPORTER_STOP_WORDS and t2.lower() not in _TRANSPORTER_STOP_WORDS:
+        t1 = _trim_transporter_candidate(m_comb.group(1))
+        t2 = _trim_transporter_candidate(m_comb.group(2))
+        if t1 and t2:
             return [t1, t2]
 
     # If the query asks for unique/distinct/total count of transporters, it's a distinct transporter query,
@@ -923,42 +945,17 @@ def extract_specific_transporter(text: str) -> str | list[str] | None:
     single_pat = r'\b(?:transporters?|carriers?|contractors?)\s+(?:is\s+|as\s+|named\s+|called\s+|[:\-=]+\s*)?([A-Za-z0-9&._\-()]+(?:\s+[A-Za-z0-9&._\-()]+)*)'
     m = re.search(single_pat, text, re.IGNORECASE)
     if m:
-        candidate = m.group(1).strip()
-        candidate = re.sub(r'^(?:used\s+by|belonging\s+to|of)\s+', '', candidate, flags=re.IGNORECASE).strip()
-        parts = re.split(
-            r'(?:^|\s+)(?:in|for|from|during|between|with|without|having|on|where|whose|who|whom|that|which|when|dated?|across|throughout)\b',
-            candidate,
-            flags=re.IGNORECASE
-        )
-        candidate = parts[0].strip(".,;: \t\r\n-–—?")
-        candidate = re.sub(r'\s+(?:combined|together)\b', '', candidate, flags=re.IGNORECASE).strip(".,;: \t\r\n-–—?")
-        month_names = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
-        cand_tokens = candidate.lower().split()
-        cand_words = set(cand_tokens)
-        first_word = cand_tokens[0] if cand_tokens else ""
-        if not cand_words.intersection(month_names) and not any(re.match(r'^(?:19|20)\d{2}$', w) for w in cand_words):
-            if (
-                candidate
-                and candidate.lower() not in _TRANSPORTER_STOP_WORDS
-                and first_word not in _TRANSPORTER_STOP_WORDS
-                and len(candidate) > 1
-            ):
-                return candidate
+        candidate = _trim_transporter_candidate(m.group(1))
+        if candidate:
+            return candidate
 
     # 3. 'operated by <Name>' without explicit 'transporter' keyword
     op_pat = r'\b(?:operated\s+by|run\s+by|handled\s+by)\s+([A-Za-z0-9&._\-()]+(?:\s+[A-Za-z0-9&._\-()]+)*)'
     m_op = re.search(op_pat, text, re.IGNORECASE)
     if m_op:
-        cand = m_op.group(1).strip(' ?.,')
-        cand = re.sub(r'\s+(?:in|for|from|during|between|with|on|across|throughout)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{4}).*', '', cand, flags=re.IGNORECASE).strip()
-        cand = re.sub(r'\s+(?:combined|together)\b', '', cand, flags=re.IGNORECASE).strip(' ?.,')
-        cand_tokens = cand.lower().split()
-        cand_words = set(cand_tokens)
-        first_word = cand_tokens[0] if cand_tokens else ""
-        month_names = {'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec'}
-        if not cand_words.intersection(month_names) and not any(re.match(r'^(?:19|20)\d{2}$', w) for w in cand_words):
-            if cand and cand.lower() not in _TRANSPORTER_STOP_WORDS and first_word not in _TRANSPORTER_STOP_WORDS and len(cand) > 1:
-                return cand
+        cand = _trim_transporter_candidate(m_op.group(1))
+        if cand:
+            return cand
 
     return None
 
@@ -2011,6 +2008,60 @@ def is_valid_indian_vehicle_no(cand: str) -> bool:
         return False
     return True
 
+def is_valid_vehicle_identifier(cand: str, explicit_prefix: bool = False) -> bool:
+    """Validate Indian vehicle plates and Bluedart/explicitly prefixed vehicle IDs (e.g. BL001466)."""
+    if is_valid_indian_vehicle_no(cand):
+        return True
+    if not cand:
+        return False
+    clean = re.sub(r'[\s-]+', '', str(cand)).upper()
+    if clean.lower() in _NON_ROUTE_WORDS:
+        return False
+    if re.match(r'^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\d{4}$', clean):
+        return False
+    if re.match(r'^BL\d{5,8}$', clean):
+        return True
+    if explicit_prefix and re.match(r'^(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z]{1,4}\d{1,3}[A-Z]{0,3}\d{3,8}$', clean):
+        return True
+    return False
+
+
+def extract_vehicle_no(message: str) -> Optional[str]:
+    """Extract a single vehicle number / fleet vehicle ID (e.g. UP32AB1234, BL001466) from text."""
+    if not message or detect_top_n_grouped_query(message) is not None:
+        return None
+    if extract_vehicle_list(message):
+        return None
+
+    m_pref = re.search(
+        r'\b(?:vehicle|veh)\s*(?:no\.?|number|num|#)\s*[:=-]?\s*([A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|[A-Za-z0-9_-]{4,15})\b',
+        message,
+        re.IGNORECASE,
+    )
+    if m_pref:
+        cand = re.sub(r'\s+', '', m_pref.group(1)).strip().upper()
+        if is_valid_vehicle_identifier(cand, explicit_prefix=True):
+            return cand
+
+    m_veh = re.search(
+        r'\b(?:trips?\s+(?:of|for)\s+(?:the\s+)?vehicle|vehicle)\s+([A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|[A-Za-z]{1,4}\d{4,8})\b',
+        message,
+        re.IGNORECASE,
+    )
+    if m_veh:
+        cand = re.sub(r'\s+', '', m_veh.group(1)).strip().upper()
+        if is_valid_vehicle_identifier(cand, explicit_prefix=True):
+            return cand
+
+    m_std = re.search(r'\b([A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|BL\d{5,8})\b', message, re.IGNORECASE)
+    if m_std:
+        cand = re.sub(r'\s+', '', m_std.group(1)).strip().upper()
+        if is_valid_vehicle_identifier(cand, explicit_prefix=False):
+            return cand
+
+    return None
+
+
 def extract_vehicle_list(message: str) -> Optional[List[str]]:
     """
     Extracts multiple vehicle numbers from message.
@@ -2021,15 +2072,15 @@ def extract_vehicle_list(message: str) -> Optional[List[str]]:
     m_paren = re.search(r'\bvehicles?(?:\s+(?:combined|together))?\s*[:=-]?\s*\(([^)]+)\)', message, re.IGNORECASE)
     if m_paren:
         raw_list = m_paren.group(1)
-        vehs = re.findall(r'\b[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}\b', raw_list)
+        vehs = re.findall(r'\b(?:[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|BL\d{5,8})\b', raw_list, re.IGNORECASE)
         if vehs:
-            valid = [re.sub(r'\s+', '', v).upper() for v in vehs if is_valid_indian_vehicle_no(v)]
+            valid = [re.sub(r'\s+', '', v).upper() for v in vehs if is_valid_vehicle_identifier(v)]
             if valid:
                 return valid
     if detect_top_n_grouped_query(message) is not None:
         return None
-    all_vehs = re.findall(r'\b[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}\b', message)
-    valid = [re.sub(r'\s+', '', v).upper() for v in all_vehs if is_valid_indian_vehicle_no(v)]
+    all_vehs = re.findall(r'\b(?:[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|BL\d{5,8})\b', message, re.IGNORECASE)
+    valid = [re.sub(r'\s+', '', v).upper() for v in all_vehs if is_valid_vehicle_identifier(v)]
     if len(valid) > 1:
         return valid
     return None
@@ -2135,6 +2186,20 @@ def detect_unique_or_list_field(message: str) -> Optional[str]:
     if is_transporter_list_subject(message):
         return "transporter"
 
+    if (
+        not has_unique
+        and not re.search(r'\btransporters?\b', msg_l)
+        and not re.search(r'\b(?:gps|fixed[\s-]?gps|e[\s-]?lock|portable|fixed[\s-]?lock|lock|no[\s-]?gps|without\s+gps)\b', msg_l)
+        and not re.search(r'\b(?:trips?\s+and\s+(?:unique\s+|distinct\s+)?vehicles?|(?:unique\s+|distinct\s+)?vehicles?\s+and\s+trips?)\b', msg_l)
+        and detect_vehicle_master(message) is None
+        and not re.search(r'\bvehicle\s+(?:master|type|category)\b', msg_l)
+        and re.search(
+            r'\b(?:lis|list|names?\s+of|show\s+all|get\s+all|fetch\s+all|find\s+all|give\s+all|which)\s+(?:of\s+)?(?:all\s+)?(?:the\s+)?(?:\w+\s+){0,2}vehicles?\b',
+            msg_l
+        )
+    ):
+        return "vehicleNo"
+
     # 1. Routes
     if re.search(r'\b(?:routes?|route\s+names?)\b', msg_l) and not re.search(r'\broute\s+(?:master|type|category)\b', msg_l):
         return "route"
@@ -2160,6 +2225,144 @@ def detect_unique_or_list_field(message: str) -> Optional[str]:
         return "transporter"
 
     return None
+
+_SELECT_FIELD_PATTERNS = [
+    ("shipmentMethod", re.compile(r'\b(?:shipment\s*methods?|shipmentmethod|shipment_method|feeder\s*types?)\b', re.IGNORECASE)),
+    ("shipmentNo", re.compile(r'\b(?:shipment\s*(?:no\.?|numbers?|num|id|#)|shipmentno|shipment_no|docket\s*(?:no\.?|numbers?|id)|awb\s*(?:no\.?|numbers?|id))\b', re.IGNORECASE)),
+    ("tripId", re.compile(r'\b(?:trip\s*ids?|tripid|trip_id)\b', re.IGNORECASE)),
+    ("fleetId", re.compile(r'\b(?:f(?:l)?eet\s*ids?|f(?:l)?eetid|fleet_id)\b', re.IGNORECASE)),
+    ("vehicleNo", re.compile(r'\b(?:vehicle\s*(?:no\.?|numbers?|num|id|reg(?:istration)?(?:\s*no\.?)?)|vehiclenumbers?|vehicleno|vehicle_no|vehicles?)\b', re.IGNORECASE)),
+    ("Transporter", re.compile(r'\b(?:transporters?(?:\s*names?)?|transporter_name|carriers?|contractors?)\b', re.IGNORECASE)),
+    ("ATA", re.compile(r'\b(?:ata|actual\s+(?:time\s+of\s+)?arrival(?:\s*time)?)\b', re.IGNORECASE)),
+    ("ATD", re.compile(r'\b(?:atd|actual\s+(?:time\s+of\s+)?departure(?:\s*time)?)\b', re.IGNORECASE)),
+    ("runDate", re.compile(r'\b(?:run\s*dates?|rundate|run_date|trip\s*dates?)\b', re.IGNORECASE)),
+    ("tripStatus", re.compile(r'\b(?:trip\s*status|tripstatus|trip_status)\b', re.IGNORECASE)),
+    ("routeCategory", re.compile(r'\b(?:route\s*categor(?:y|ies)|routecategory|trip\s*types?|triptype|trip_type)\b', re.IGNORECASE)),
+    ("Route", re.compile(r'\b(?:routes?(?:\s*(?:name|code))?|route_name|routename)\b', re.IGNORECASE)),
+    ("source", re.compile(r'\b(?:source(?:\s*(?:code|name|location))?|source_name|source_code|origins?)\b', re.IGNORECASE)),
+    ("destination", re.compile(r'\b(?:destination(?:\s*(?:code|name|location))?|destination_name|destination_code)\b', re.IGNORECASE)),
+    ("region", re.compile(r'\b(?:regions?|region_code|regioncode)\b', re.IGNORECASE)),
+    ("state", re.compile(r'\b(?:states?)\b', re.IGNORECASE)),
+    ("area", re.compile(r'\b(?:areas?)\b', re.IGNORECASE)),
+    ("branch", re.compile(r'\b(?:branch(?:es)?)\b', re.IGNORECASE)),
+    ("driverName", re.compile(r'\b(?:driver\s*names?|drivername|driver_name)\b', re.IGNORECASE)),
+    ("driverMobile", re.compile(r'\b(?:driver\s*(?:mobile|phone|contact|no\.?|number)|drivermobile|driver_mobile)\b', re.IGNORECASE)),
+    ("closeremark", re.compile(r'\b(?:close\s*remarks?|closeremark|close_remark)\b', re.IGNORECASE)),
+    ("closeByDevice", re.compile(r'\b(?:close\s*by\s*device|closebydevice)\b', re.IGNORECASE)),
+    ("tripDistance", re.compile(r'\b(?:trip\s*distances?|tripdistance|distance)\b', re.IGNORECASE)),
+    ("FixedELock", re.compile(r'\b(?:fixed[\s-]*e[\s-]*lock(?:\s*status)?|fixedelock)\b', re.IGNORECASE)),
+    ("PortableELock", re.compile(r'\b(?:portable[\s-]*e[\s-]*lock(?:\s*status)?|portableelock)\b', re.IGNORECASE)),
+    ("GPS", re.compile(r'\b(?:fixed[\s-]*gps(?:\s*status)?|gps(?:\s*status)?)\b', re.IGNORECASE)),
+    ("vendor", re.compile(r'\b(?:device\s*vendors?|vendors?)\b', re.IGNORECASE)),
+]
+
+_PROJECTION_ID_FIELDS = {"shipmentNo", "tripId", "fleetId", "ATA", "ATD", "driverName", "driverMobile"}
+
+
+def extract_select_fields(message: str) -> List[str]:
+    """
+    Extract explicit projection columns for record-level `find` queries such as:
+    'list the shipment Number, ata, vehicleNumber and Transporter of running trips' ->
+    ['shipmentNo', 'ATA', 'vehicleNo', 'Transporter'].
+    Returns [] when the query is an aggregate/count/groupBy/single-shipment lookup.
+    """
+    if not message:
+        return []
+    msg_l = message.lower()
+
+    if not re.search(r'\b(?:provide|give|show|list|lis|download|export|get|fetch|display|extract)\b', msg_l):
+        return []
+    if re.search(
+        r'\b(?:how\s+many|total\s+number|total\s+count|count\s+of|unique|distinct|breakdown|wise|compare|vs\.?|versus|exceeding)\b',
+        msg_l,
+    ):
+        return []
+    if extract_single_shipment_lookup(message) is not None:
+        return []
+    if detect_top_n_grouped_query(message) is not None or detect_close_by_device_query(message) is not None:
+        return []
+    if detect_date_grouping(message) is not None:
+        return []
+
+    # Mask filter sub-phrases so filter values/prefixes do not leak into projection columns
+    masked = message
+    filter_mask_patterns = [
+        r'\b(?:in|for|from|of|during)\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?:\s+\d{4})?\b',
+        r'\b(?:last|this|current|past|previous)\s+(?:week|month|year|\d+\s+days?)\b|\btoday\b|\byesterday\b',
+        r'\b(?:atd|ata)\s+(?:is\s+|was\s+)?(?:not\s+captured|missing|captured|not\s+missing)\b|\bmissing\s+(?:atd|ata)\b',
+        r'\b(?:active|inactive)\s+(?:fixed[\s-]*)?gps\b|\b(?:fixed[\s-]*)?gps\s+(?:is\s+|are\s+)?(?:active|inactive|not\s+available|na|absent)\b',
+        r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b',
+        r'\b(?:fixed|portable)[\s-]*e[\s-]*locks?\s+(?:is\s+|are\s+)?(?:active|inactive|not\s+available|na)\b',
+        r'\b(?:north|south|east|west|central|north[\s-]*east|north[\s-]*west|south[\s-]*east|south[\s-]*west)\s+region\b',
+        r'\b(?:vehicle|veh)\s*(?:no\.?|number|num|#)?\s*[:=-]?\s*(?:[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}|BL\d{5,8}|[A-Za-z]{1,4}\d{4,8})\b',
+        r'\b(?:running|active|closed|completed|cancell?ed|valid)\s+trips?\b',
+        r'\btrips?\s+(?:that\s+are\s+|which\s+are\s+|are\s+|were\s+)?(?:running|active|closed|completed|cancell?ed|valid)\b',
+        r'\b(?:route\s+master|vehicle\s+master|fleet\s+master)\b',
+        r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+transporters?\b|\btransporters?\s+(?:is\s+)?(?:na|not\s+available)\b',
+        r'\b(?:high|critical|urgent|normal|standard|low)\s+priority\b',
+        r'\b(?:for|of|by)\s+(?:the\s+)?(?:feeder|empty|surface|sfc|speed|air|delivery|pickup|pick[\s-]?up)\b',
+        r'\b(?:intercity|intracity)\s+(?:trips?|routes?)\b',
+    ]
+    for pat in filter_mask_patterns:
+        masked = re.sub(pat, lambda m: ' ' * len(m.group(0)), masked, flags=re.IGNORECASE)
+
+    # Mask explicitly extracted entity filters (transporter, route, area, branch, source, destination, state)
+    spec_trans = extract_specific_transporter(message)
+    if spec_trans:
+        names = spec_trans if isinstance(spec_trans, list) else [spec_trans]
+        for tname in names:
+            masked = re.sub(
+                rf'\b(?:transporters?|carriers?|contractors?|operated\s+by|run\s+by|handled\s+by)?\s*(?:is\s+|as\s+|named\s+|called\s+|[:\-=]+\s*)?{re.escape(tname)}\b',
+                lambda m: ' ' * len(m.group(0)),
+                masked,
+                flags=re.IGNORECASE,
+            )
+
+    for ext_fn, kw in (
+        (extract_route, r'routes?(?:\s*(?:code|name))?'),
+        (extract_area, r'areas?'),
+        (extract_branch, r'branch(?:es)?'),
+        (extract_source_location, r'(?:from|source|origin)'),
+        (extract_destination_location, r'(?:to|destination|reaching)'),
+    ):
+        val = ext_fn(message)
+        if val:
+            vals = val if isinstance(val, list) else [val]
+            for v in vals:
+                masked = re.sub(
+                    rf'\b(?:{kw})?\s*[:=-]?\s*{re.escape(str(v))}\b',
+                    lambda m: ' ' * len(m.group(0)),
+                    masked,
+                    flags=re.IGNORECASE,
+                )
+
+    for st in detect_indian_states(message):
+        masked = re.sub(rf'\b(?:state\s+)?{re.escape(st)}\b', lambda m: ' ' * len(m.group(0)), masked, flags=re.IGNORECASE)
+
+    # Scan masked text for select field mentions in left-to-right appearance order
+    found: List[tuple[int, str]] = []
+    work = masked
+    for canon, pat in _SELECT_FIELD_PATTERNS:
+        for m in pat.finditer(work):
+            found.append((m.start(), canon))
+        work = pat.sub(lambda m: ' ' * len(m.group(0)), work)
+
+    found.sort(key=lambda x: x[0])
+    ordered: List[str] = []
+    for _, canon in found:
+        if canon not in ordered:
+            ordered.append(canon)
+
+    if not ordered:
+        return []
+    if is_transporter_list_subject(message) and not any(f in _PROJECTION_ID_FIELDS for f in ordered):
+        return []
+    if len(ordered) >= 2:
+        return ordered
+    if len(ordered) == 1 and ordered[0] in _PROJECTION_ID_FIELDS:
+        return ordered
+    return []
+
 
 class IntentDetector:
     def __init__(self, llm_client: LLMClient = None):
@@ -2403,8 +2606,8 @@ class IntentDetector:
 
             # Ensure this is truly a follow-up date refinement and not a standalone query
             _is_standalone_query = bool(re.search(
-                r'\b(?:generate|download|show|count|get|fetch|list|lis)\b'
-                r'|\b(?:trips?|devices?|report|data|vehicles?|transporters?|routes?|branches?|areas?|states?|regions?|wheelseye|secutrak|icici|ilgic|thirdparty|3rd[\s-]party)\b'
+                r'\b(?:generate|download|show|count|get|fetch|list|lis|provide|display|extract)\b'
+                r'|\b(?:trips?|devices?|report|data|vehicles?|transporters?|routes?|branches?|areas?|states?|regions?|shipment\s*(?:no|number|id)?|trip\s*ids?|f(?:l)?eet\s*ids?|ata|atd|wheelseye|secutrak|icici|ilgic|thirdparty|3rd[\s-]party)\b'
                 r'|\b(?:intracity|intercity|feeder|air|surface|speed|sfc|delivery|pickup|pick\s+up|running|closed|active|cancelled|canceled)\b',
                 _msg_lower_tmp
             ))
@@ -2548,9 +2751,11 @@ class IntentDetector:
             or ((re.search(r'\b(?:forcefully|forcefull|forceful|geofence|polygon)\b', msg_lower) is not None) and (re.search(r'\b(?:closed|close)\b', msg_lower) is not None))
         )
 
-        _is_atd_ata_query = bool(
+        _has_atd_ata_cond = bool(
             re.search(r'\b(?:atd|ata)\b', msg_lower)
+            and re.search(r'\b(?:not\s*captured|notcaptured|not\s*missing|notmissing|missing|captured)\b', msg_lower)
         )
+        _is_atd_ata_query = _has_atd_ata_cond
 
         _is_network_vs_local_query = bool(
             re.search(r'\bnetwork\s+(?:vs\.?|versus|and|or|to)\s+local\b', msg_lower)
@@ -2877,57 +3082,37 @@ class IntentDetector:
                 or re.search(r'\b(?:today|yesterday|this\s+week|last\s+week|this\s+month|last\s+month)\b', msg_lower)
             )
 
-            # Apply regex-extracted date ranges as override
+            # Apply regex-extracted / explicit month / relative date ranges as deterministic override
+            mon_start, mon_end = _resolve_month_range(msg_lower, now)
+            rel_start, rel_end = _resolve_relative_date_range(msg_lower, now)
+            override_start, override_end = (
+                (extracted_start, extracted_end)
+                if (extracted_start and extracted_end)
+                else (mon_start, mon_end)
+                if (mon_start and mon_end)
+                else (rel_start, rel_end)
+            )
             if is_vendor_running_query and not has_date_specified:
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") == "runDate")
                 ]
-            elif extracted_start and extracted_end:
-                # Remove any existing runDate filters first to avoid duplicates
+            elif override_start and override_end:
+                # Remove any existing (possibly LLM-hallucinated) runDate filters first to avoid duplicates/mismatches
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") == "runDate")
                 ]
-                # Append correct runDate filters
                 query_payload["filters"].append({
                     "field": "runDate",
                     "operator": "gte",
-                    "value": extracted_start
+                    "value": override_start
                 })
                 query_payload["filters"].append({
                     "field": "runDate",
                     "operator": "lte",
-                    "value": extracted_end
+                    "value": override_end
                 })
-
-            # If no runDate filter was extracted by regex or LLM, check for relative date keywords in user query
-            has_run_date = any(isinstance(f, dict) and f.get("field") == "runDate" for f in query_payload["filters"])
-            if not has_run_date and not (is_vendor_running_query and not has_date_specified):
-                if re.search(r'\btoday\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": today_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": today_end})
-                elif re.search(r'\byesterday\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": yesterday_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": yesterday_end})
-                elif re.search(r'\b(?:this|current)\s+week\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": this_week_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": this_week_end})
-                elif re.search(r'\blast\s+week\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": last_week_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": last_week_end})
-                elif re.search(r'\b(?:this|current)\s+month\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": this_month_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": this_month_end})
-                elif re.search(r'\blast\s+month\b', msg_lower):
-                    query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": last_month_start})
-                    query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": last_month_end})
-                else:
-                    # Resolve named month (e.g. "august", "of august", "august 2026", "aug")
-                    m_start, m_end = _resolve_month_range(msg_lower, now)
-                    if m_start and m_end:
-                        query_payload["filters"].append({"field": "runDate", "operator": "gte", "value": m_start})
-                        query_payload["filters"].append({"field": "runDate", "operator": "lte", "value": m_end})
 
             # Ensure operator "missing" is corrected to "eq" with value "missing"
             for f in query_payload["filters"]:
@@ -3346,7 +3531,16 @@ class IntentDetector:
                 or re.search(r'\bdevice\s+(?:report|data)\b|\breport\s+for\s+(?:all\s+)?(?:\w+\s+)?devices?\b|\bdevices?\s+report\b', msg_lower)
                 or re.search(r'\b3rd[\s-]party\b|\bthird[\s-]party\b', msg_lower)
                 or _is_distinct_transporter_query
-                or _is_transporter_unique_vehicles_query
+                or (
+                    _is_transporter_unique_vehicles_query
+                    and not (
+                        not is_past_running
+                        and (
+                            word_in_text(["running", "live", "ongoing", "moving", "intransit"], msg_lower)
+                            or bool(re.search(r'\b(?:in[\s-]transit|en[\s-]route|on\s+the\s+way)\b', msg_lower))
+                        )
+                    )
+                )
                 or (re.search(r'\btransporters?\b', msg_lower) and word_in_text(["used"], msg_lower))
                 or (
                     re.search(r'\bvehicles?\b', msg_lower)
@@ -4814,7 +5008,7 @@ class IntentDetector:
             if _is_atd_ata_query or any(isinstance(f, dict) and str(f.get("field", "")).lower() in ("atd", "ata") for f in query_payload.get("filters", [])):
                 detected_atd_val = None
                 detected_ata_val = None
-                if re.search(r'\batd\b', msg_lower):
+                if _is_atd_ata_query and re.search(r'\batd\b', msg_lower):
                     if re.search(r'\b(?:not\s*captured|notcaptured)\b', msg_lower):
                         detected_atd_val = "notcaptured"
                     elif re.search(r'\b(?:not\s*missing|notmissing)\b', msg_lower):
@@ -4823,10 +5017,8 @@ class IntentDetector:
                         detected_atd_val = "missing"
                     elif re.search(r'\bcaptured\b', msg_lower):
                         detected_atd_val = "captured"
-                    else:
-                        detected_atd_val = "notcaptured"
 
-                if re.search(r'\bata\b', msg_lower):
+                if _is_atd_ata_query and re.search(r'\bata\b', msg_lower):
                     if re.search(r'\b(?:not\s*captured|notcaptured)\b', msg_lower):
                         detected_ata_val = "notcaptured"
                     elif re.search(r'\b(?:not\s*missing|notmissing)\b', msg_lower):
@@ -4835,8 +5027,6 @@ class IntentDetector:
                         detected_ata_val = "missing"
                     elif re.search(r'\bcaptured\b', msg_lower):
                         detected_ata_val = "captured"
-                    else:
-                        detected_ata_val = "notcaptured"
 
                 for f in query_payload.get("filters", []):
                     if isinstance(f, dict) and str(f.get("field", "")).lower() in ("atd", "ata"):
@@ -4996,20 +5186,23 @@ class IntentDetector:
             )
 
             # --- Vehicle Number Post-Processing ---
-            has_vehicle_filter = any(isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no") for f in query_payload.get("filters", []))
+            has_multi_vehicle_filter = any(
+                isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no") and f.get("operator") == "in"
+                for f in query_payload.get("filters", [])
+            )
             is_top_n = detect_top_n_grouped_query(message) is not None
-            if not has_vehicle_filter and not _is_distinct_vehicle_query and not _is_active_vehicle_query and not _is_no_gps_vehicle_query and not is_top_n:
-                veh_match = re.search(r'\b(?:vehicle(?:\s*(?:no|number|num))?\s*[:=]?\s*|trips\s+of\s+)?([A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4})\b', message, re.IGNORECASE)
-                if not veh_match:
-                    veh_match = re.search(r'\bvehicle\s+(?:no|number|num|#)\s*[:=]?\s*([A-Za-z0-9_-]+)\b', message, re.IGNORECASE)
-                if veh_match:
-                    v_val = re.sub(r'\s+', '', veh_match.group(1)).strip().upper()
-                    if is_valid_indian_vehicle_no(v_val):
-                        query_payload["filters"].append({
-                            "field": "vehicleNo",
-                            "operator": "eq",
-                            "value": v_val
-                        })
+            if not has_multi_vehicle_filter and not _is_distinct_vehicle_query and not _is_active_vehicle_query and not _is_no_gps_vehicle_query and not is_top_n:
+                v_val = extract_vehicle_no(message)
+                if v_val:
+                    query_payload["filters"] = [
+                        f for f in query_payload.get("filters", [])
+                        if not (isinstance(f, dict) and f.get("field") in ("vehicleNo", "vehicle_no"))
+                    ]
+                    query_payload["filters"].append({
+                        "field": "vehicleNo",
+                        "operator": "eq",
+                        "value": v_val
+                    })
 
             # --- Vehicle Master Post-Processing ---
             vm_detected = detect_vehicle_master(message)
@@ -5032,6 +5225,11 @@ class IntentDetector:
                 query_payload.pop("groupBy", None)
                 query_payload.pop("metrics", None)
                 query_payload.pop("analytics", None)
+            else:
+                query_payload["filters"] = [
+                    f for f in query_payload.get("filters", [])
+                    if not (isinstance(f, dict) and f.get("field") in ("vehicleMaster", "vehicle_master"))
+                ]
 
             # --- Route Master Post-Processing ---
             rm_detected = detect_route_master(message)
@@ -5064,6 +5262,21 @@ class IntentDetector:
                 query_payload.pop("groupBy", None)
                 query_payload.pop("metrics", None)
                 query_payload.pop("analytics", None)
+            else:
+                had_hallucinated_rm = any(
+                    isinstance(f, dict) and f.get("field") in ("routeMaster", "route_master")
+                    for f in query_payload.get("filters", [])
+                )
+                query_payload["filters"] = [
+                    f for f in query_payload.get("filters", [])
+                    if not (isinstance(f, dict) and f.get("field") in ("routeMaster", "route_master"))
+                    and not (
+                        had_hallucinated_rm
+                        and isinstance(f, dict)
+                        and f.get("field") == "shipmentMethod"
+                        and f.get("operator") == "nin"
+                    )
+                ]
 
             # --- Fleet Master Post-Processing ---
             fm_detected = detect_fleet_master(message)
@@ -5096,6 +5309,21 @@ class IntentDetector:
                 query_payload.pop("groupBy", None)
                 query_payload.pop("metrics", None)
                 query_payload.pop("analytics", None)
+            else:
+                had_hallucinated_fm = any(
+                    isinstance(f, dict) and f.get("field") in ("fleetMaster", "fleet_master")
+                    for f in query_payload.get("filters", [])
+                )
+                query_payload["filters"] = [
+                    f for f in query_payload.get("filters", [])
+                    if not (isinstance(f, dict) and f.get("field") in ("fleetMaster", "fleet_master"))
+                    and not (
+                        had_hallucinated_fm
+                        and isinstance(f, dict)
+                        and f.get("field") == "shipmentMethod"
+                        and f.get("operator") == "nin"
+                    )
+                ]
 
             if _is_each_region_query:
                 query_payload["groupBy"] = ["region"]
@@ -5127,10 +5355,21 @@ class IntentDetector:
                         if not (isinstance(f, dict) and f.get("field") == "tripStatus")
                     ]
                 else:
+                    tv_status = (
+                        "running"
+                        if (
+                            not is_past_running
+                            and (
+                                word_in_text(["running", "live", "ongoing", "moving", "intransit"], msg_lower)
+                                or bool(re.search(r'\b(?:in[\s-]transit|en[\s-]route|on\s+the\s+way)\b', msg_lower))
+                            )
+                        )
+                        else "valid"
+                    )
                     has_trip_status = False
                     for f in query_payload["filters"]:
                         if isinstance(f, dict) and f.get("field") == "tripStatus":
-                            f["value"] = "valid"
+                            f["value"] = tv_status
                             f["operator"] = "eq"
                             has_trip_status = True
                             break
@@ -5138,7 +5377,7 @@ class IntentDetector:
                         query_payload["filters"].append({
                             "field": "tripStatus",
                             "operator": "eq",
-                            "value": "valid"
+                            "value": tv_status
                         })
                 if specific_transporter:
                     has_transporter_filter = False
@@ -5792,6 +6031,15 @@ class IntentDetector:
             else:
                 apply_last_n_days_report_grouping(query_payload, message)
 
+            select_fields = extract_select_fields(message)
+            if select_fields and not date_grp and extract_single_shipment_lookup(message) is None:
+                query_payload["operation"] = "find"
+                query_payload["select"] = select_fields
+                query_payload.pop("groupBy", None)
+                query_payload.pop("groupByFormat", None)
+                query_payload.pop("metrics", None)
+                query_payload.pop("sort", None)
+
             if "filters" in query_payload and isinstance(query_payload["filters"], list):
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
@@ -6018,6 +6266,7 @@ class IntentDetector:
             )
             fb_is_atd_ata_query = bool(
                 re.search(r'\b(?:atd|ata)\b', msg_lower)
+                and re.search(r'\b(?:not\s*captured|notcaptured|not\s*missing|notmissing|missing|captured)\b', msg_lower)
             )
             fb_is_trip_type_breakdown_query = bool(
                 re.search(r'\bbreakdown\b', msg_lower)
@@ -8272,7 +8521,7 @@ class IntentDetector:
             if fb_is_atd_ata_query or any(isinstance(f, dict) and str(f.get("field", "")).lower() in ("atd", "ata") for f in fallback_payload.get("filters", [])):
                 fb_detected_atd_val = None
                 fb_detected_ata_val = None
-                if re.search(r'\batd\b', msg_lower):
+                if fb_is_atd_ata_query and re.search(r'\batd\b', msg_lower):
                     if re.search(r'\b(?:not\s*captured|notcaptured)\b', msg_lower):
                         fb_detected_atd_val = "notcaptured"
                     elif re.search(r'\b(?:not\s*missing|notmissing)\b', msg_lower):
@@ -8281,10 +8530,8 @@ class IntentDetector:
                         fb_detected_atd_val = "missing"
                     elif re.search(r'\bcaptured\b', msg_lower):
                         fb_detected_atd_val = "captured"
-                    else:
-                        fb_detected_atd_val = "notcaptured"
 
-                if re.search(r'\bata\b', msg_lower):
+                if fb_is_atd_ata_query and re.search(r'\bata\b', msg_lower):
                     if re.search(r'\b(?:not\s*captured|notcaptured)\b', msg_lower):
                         fb_detected_ata_val = "notcaptured"
                     elif re.search(r'\b(?:not\s*missing|notmissing)\b', msg_lower):
@@ -8293,8 +8540,6 @@ class IntentDetector:
                         fb_detected_ata_val = "missing"
                     elif re.search(r'\bcaptured\b', msg_lower):
                         fb_detected_ata_val = "captured"
-                    else:
-                        fb_detected_ata_val = "notcaptured"
 
                 for f in fallback_payload.get("filters", []):
                     if isinstance(f, dict) and str(f.get("field", "")).lower() in ("atd", "ata"):

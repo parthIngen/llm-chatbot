@@ -5,9 +5,11 @@ import uuid
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 import openpyxl
+from openpyxl.cell.cell import Cell
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from app.utils.logger import logger
+from app.utils.trip_fields import format_column_header, infer_display_columns, resolve_record_field_value
 
 EXPORTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "exports"))
 os.makedirs(EXPORTS_DIR, exist_ok=True)
@@ -26,14 +28,13 @@ def _clean_cell_value(val: Any) -> Any:
     return val
 
 def _format_header_label(key: str) -> str:
-    # Convert snake_case or camelCase to Title Case
-    # e.g., 'vehicle_no' -> 'Vehicle No', 'runDate' -> 'Run Date'
-    s1 = re.sub('(.)([A-Z][a-z]+)', r'\1 \2', key)
-    s2 = re.sub('([a-z0-9])([A-Z])', r'\1 \2', s1)
-    s3 = s2.replace('_', ' ').strip()
-    return ' '.join(word.capitalize() for word in s3.split())
+    return format_column_header(key)
 
-def generate_trips_excel(records: List[Dict[str, Any]], filename_prefix: str = "trips_export") -> str:
+def generate_trips_excel(
+    records: List[Dict[str, Any]],
+    filename_prefix: str = "trips_export",
+    selected_fields: Optional[List[str]] = None,
+) -> str:
     """
     Generates a professionally styled Excel file (.xlsx) from a list of records.
     Returns the generated filename.
@@ -41,21 +42,10 @@ def generate_trips_excel(records: List[Dict[str, Any]], filename_prefix: str = "
     if not records or not isinstance(records, list):
         raise ValueError("No records available to export to Excel.")
 
-    # Determine all unique headers across all records while preserving typical key order
-    all_keys = []
-    seen = set()
-    for row in records:
-        if isinstance(row, dict):
-            for k in row.keys():
-                if k not in seen:
-                    seen.add(k)
-                    all_keys.append(k)
-
-    if not all_keys:
-        all_keys = ["id", "data"]
+    all_keys = infer_display_columns(records, selected_fields=selected_fields)
 
     wb = openpyxl.Workbook()
-    ws = wb.active
+    ws = wb.active or wb.create_sheet("Trips Report")
     ws.title = "Trips Report"
 
     # Header styling
@@ -75,7 +65,8 @@ def generate_trips_excel(records: List[Dict[str, Any]], filename_prefix: str = "
     # Write headers
     for col_num, key in enumerate(all_keys, 1):
         cell = ws.cell(row=1, column=col_num)
-        cell.value = _format_header_label(key)
+        if isinstance(cell, Cell):
+            cell.value = _format_header_label(key)
         cell.fill = header_fill
         cell.font = header_font
         cell.alignment = header_alignment
@@ -86,8 +77,12 @@ def generate_trips_excel(records: List[Dict[str, Any]], filename_prefix: str = "
         is_even = (row_num % 2 == 0)
         for col_num, key in enumerate(all_keys, 1):
             cell = ws.cell(row=row_num, column=col_num)
-            val = record.get(key, "") if isinstance(record, dict) else ""
-            cell.value = _clean_cell_value(val)
+            if isinstance(record, dict):
+                val = resolve_record_field_value(record, key) if selected_fields else record.get(key, "")
+            else:
+                val = ""
+            if isinstance(cell, Cell):
+                cell.value = _clean_cell_value(val)
             cell.border = thin_border
             cell.font = Font(name="Calibri", size=10)
             if not is_even:
@@ -98,10 +93,13 @@ def generate_trips_excel(records: List[Dict[str, Any]], filename_prefix: str = "
 
     # Adjust column widths nicely
     for col in ws.columns:
+        col_idx = col[0].column
+        if col_idx is None:
+            continue
         max_len = 0
-        col_letter = get_column_letter(col[0].column)
+        col_letter = get_column_letter(col_idx)
         for cell in col:
-            val_str = str(cell.value or "")
+            val_str = str(cell.value or "") if isinstance(cell, Cell) else ""
             if len(val_str) > max_len:
                 max_len = len(val_str)
         # Add buffer and set max width

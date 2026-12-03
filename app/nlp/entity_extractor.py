@@ -44,6 +44,7 @@ from app.llm.intent_detector import (
     extract_branch,
     extract_route,
     extract_vehicle_list,
+    extract_vehicle_no,
     is_valid_indian_vehicle_no,
     extract_region,
     extract_shipment_methods,
@@ -278,18 +279,16 @@ class EntityExtractor:
             entities.shipment_numbers = [single_ship]
             raw["shipment_numbers"] = [single_ship]
 
-        # 3. Vehicle Numbers (validated with Indian registration plate format)
+        # 3. Vehicle Numbers (Indian registration plates and fleet vehicle IDs)
         vehs = extract_vehicle_list(text_clean)
         if vehs:
             entities.vehicle_numbers = vehs
             raw["vehicle_numbers"] = vehs
         else:
-            # Check for a single vehicle pattern e.g. "MH04AB1234"
-            single_veh_matches = re.findall(r'\b[A-Za-z]{2}\s*\d{1,2}\s*[A-Za-z]{1,3}\s*\d{4}\b', text_clean)
-            valid_single = [re.sub(r'\s+', '', v).upper() for v in single_veh_matches if is_valid_indian_vehicle_no(v)]
-            if valid_single:
-                entities.vehicle_numbers = valid_single
-                raw["vehicle_numbers"] = valid_single
+            single_veh = extract_vehicle_no(text_clean)
+            if single_veh:
+                entities.vehicle_numbers = [single_veh]
+                raw["vehicle_numbers"] = [single_veh]
 
         # 4. Route Codes
         routes = extract_route(text_clean)

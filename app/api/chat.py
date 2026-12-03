@@ -452,7 +452,12 @@ async def chat_endpoint(
         if records and len(records) > 0:
             try:
                 norm_records = [{"Item": r} if not isinstance(r, dict) else r for r in records]
-                excel_filename = generate_trips_excel(norm_records)
+                selected_fields = (
+                    entities.get("select")
+                    if isinstance(entities, dict) and isinstance(entities.get("select"), list) and entities.get("select")
+                    else None
+                )
+                excel_filename = generate_trips_excel(norm_records, selected_fields=selected_fields)
                 base_url = str(http_request.base_url).rstrip("/")
                 download_url = f"{base_url}/api/v1/download/{excel_filename}"
             except Exception as exp_err:

@@ -1,19 +1,21 @@
+import html
 import json
 import re
 from typing import Any, Dict, List, Optional
 from app.llm.client import LLMClient, LLMRateLimitError
 from app.llm.prompts import RESPONSE_GENERATION_SYSTEM_PROMPT, RESPONSE_GENERATION_USER_PROMPT_TEMPLATE
 from app.utils.logger import log_error
+from app.utils.trip_fields import format_column_header, infer_display_columns, resolve_record_field_value
 
 def build_natural_response(
     total_count: int,
-    filters: List[Dict[str, Any]] = None,
-    analytics: List[Dict[str, Any]] = None,
+    filters: Optional[List[Dict[str, Any]]] = None,
+    analytics: Optional[List[Dict[str, Any]]] = None,
     is_distinct_vehicle: bool = False,
     is_distinct_transporter: bool = False,
     message: str = "",
-    start_date: str = None,
-    end_date: str = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
 ) -> str:
     """
     Converts API results and all active query filters into a clean, human-readable natural language response.
@@ -602,6 +604,9 @@ def build_natural_response(
             return f"Total {total_count} unique Branches recorded valid trips{date_str}. It does not include cancelled trips."
         elif unique_field == "transporter":
             return f"Total {total_count} unique transporters operated valid trips{date_str}. It does not include cancelled trips."
+        elif unique_field == "vehicleNo":
+            status_note = " It does not include cancelled trips." if trip_status == "valid" else ""
+            return f"Total {total_count} {prefix_str}vehicles found{ctx_str}{date_str}.{status_note}"
 
     sentence_parts = [f"Total {total_count} {prefix_str}{trip_noun}{dev_str} found{ctx_str}".strip()]
     if date_clause:
@@ -686,6 +691,94 @@ def _render_items_list_html_card(
         f'</div>'
     )
     return html
+
+
+def _render_projection_records_html_card(
+    records: List[Dict[str, Any]],
+    selected_fields: List[str],
+    total_records: int,
+    title: str = "Trip Records",
+) -> str:
+    """
+    Render a styled multi-column HTML table showing the first 10 projected trip records with headers.
+    """
+    columns = infer_display_columns(records, selected_fields=selected_fields or None)
+    headers = [format_column_header(col) for col in columns]
+    display_rows = records[:10]
+    badge_text = (
+        f"Showing 10 of {total_records:,}"
+        if total_records > 10
+        else f"{total_records} record{'s' if total_records != 1 else ''}"
+    )
+
+    th_cells = "\n".join(
+        f'          <th style="padding: 10px 14px; color: #475569; font-weight: 700; white-space: nowrap; text-align: left;">{html.escape(h)}</th>'
+        for h in headers
+    )
+
+    body_rows: List[str] = []
+    for idx, rec in enumerate(display_rows, 1):
+        bg = "#ffffff" if idx % 2 != 0 else "#f8fafc"
+        cells_html = []
+        for col in columns:
+            raw_val = resolve_record_field_value(rec, col) if isinstance(rec, dict) else ""
+            if isinstance(raw_val, dict):
+                raw_val = raw_val.get("$oid") or raw_val.get("$date") or json.dumps(raw_val)
+            text_val = str(raw_val).strip() if raw_val is not None else ""
+            if text_val:
+                cell_content = html.escape(text_val)
+                cell_style = "color: #0f172a; font-weight: 500;"
+            else:
+                cell_content = "—"
+                cell_style = "color: #94a3b8; font-weight: 400;"
+            cells_html.append(
+                f'          <td style="padding: 9px 14px; {cell_style} white-space: nowrap;">{cell_content}</td>'
+            )
+        cells_joined = "\n".join(cells_html)
+        body_rows.append(
+            f'        <tr style="border-bottom: 1px solid #f1f5f9; background: {bg};">\n'
+            f'          <td style="padding: 9px 12px; color: #64748b; font-weight: 600; text-align: center; font-size: 12px;">{idx}</td>\n'
+            f'{cells_joined}\n'
+            f'        </tr>'
+        )
+
+    tbody_content = "\n".join(body_rows)
+    footer_note = (
+        f'  <div style="background: #f8fafc; padding: 8px 16px; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #64748b;">\n'
+        f'    <span>Showing first {len(display_rows)} of {total_records:,} records</span>\n'
+        f'    <span style="font-weight: 500; color: #3b82f6;">Complete records available in Excel export</span>\n'
+        f'  </div>\n'
+    )
+
+    return (
+        f'<div style="font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; '
+        f'max-width: 100%; margin: 12px 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; '
+        f'box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow: hidden;">\n'
+        f'  <div style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); padding: 12px 16px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">\n'
+        f'    <div style="display: flex; align-items: center; gap: 8px;">\n'
+        f'      <span style="font-size: 16px;">📋</span>\n'
+        f'      <span style="font-weight: 600; font-size: 14px; color: #1e293b;">{html.escape(title)}</span>\n'
+        f'    </div>\n'
+        f'    <span style="background: #e0e7ff; color: #3730a3; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 9999px;">\n'
+        f'      {badge_text}\n'
+        f'    </span>\n'
+        f'  </div>\n'
+        f'  <div style="overflow-x: auto;">\n'
+        f'    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">\n'
+        f'      <thead>\n'
+        f'        <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left;">\n'
+        f'          <th style="padding: 10px 12px; color: #64748b; font-weight: 700; width: 44px; text-align: center;">#</th>\n'
+        f'{th_cells}\n'
+        f'        </tr>\n'
+        f'      </thead>\n'
+        f'      <tbody>\n'
+        f'{tbody_content}\n'
+        f'      </tbody>\n'
+        f'    </table>\n'
+        f'  </div>\n'
+        f'{footer_note}'
+        f'</div>'
+    )
 
 
 def _render_vehicle_list_html_card(vehicle_list: List[str], total_veh: int) -> str:
@@ -1166,6 +1259,34 @@ class ResponseGenerator:
             intro_text = f"Here is the summary details for shipment {s_id}:" if s_id else "Here is the summary details:"
             return f"{intro_text}\n\n{html_card}"
 
+        # Record-level projection find formatting (e.g. select: ["shipmentNo", "ATA", "vehicleNo", "Transporter"])
+        selected_cols = (
+            entities.get("select")
+            if entities and isinstance(entities.get("select"), list) and len(entities["select"]) > 0
+            else []
+        )
+        if not selected_cols and message and entities and entities.get("operation") == "find":
+            from app.llm.intent_detector import extract_select_fields
+            selected_cols = extract_select_fields(message)
+
+        if selected_cols and not is_shipment_find:
+            records = api_data if isinstance(api_data, list) else ([api_data] if isinstance(api_data, dict) else [])
+            if not records:
+                return build_natural_response(
+                    total_count=0,
+                    filters=entities.get("filters") if entities else None,
+                    analytics=entities.get("analytics") if entities else None,
+                    message=message,
+                )
+            total_records = len(records)
+            table_html = _render_projection_records_html_card(records, selected_cols, total_records)
+            if total_records > 10:
+                header = f"Total {total_records} records found. Showing the first 10 records:"
+            else:
+                header = f"Total {total_records} record{'s' if total_records != 1 else ''} found:"
+            footer = "Download complete Excel report: {DOWNLOAD_URL}"
+            return f"{header}\n\n{table_html}\n\n{footer}"
+
         start_date = None
         end_date = None
         msg_l = message.lower() if message else ""
@@ -1405,7 +1526,7 @@ class ResponseGenerator:
                         break
 
         is_dict_combined = isinstance(api_data, dict) and "combined_total" in api_data and "groups" in api_data
-        if not top_n_info and is_dict_combined:
+        if not top_n_info and is_dict_combined and isinstance(api_data, dict):
             target_field = api_data.get("dimension", "branch")
             limit = api_data.get("limit", 5)
             top_n_info = (target_field, limit)
@@ -1428,7 +1549,7 @@ class ResponseGenerator:
             col_label, icon = FIELD_META.get(target_field, (target_field.capitalize(), "📊"))
 
             rows = []
-            if is_dict_combined:
+            if is_dict_combined and isinstance(api_data, dict):
                 rows = [(str(g.get("name", "")).strip(), int(g.get("count", 0))) for g in api_data.get("groups", [])]
             else:
                 for r in api_data:
@@ -2102,7 +2223,7 @@ class ResponseGenerator:
         from app.llm.intent_detector import detect_unique_or_list_field
         unique_group_field = None
         if entities and isinstance(entities.get("groupBy"), list) and len(entities["groupBy"]) == 1:
-            if entities["groupBy"][0] in ("route", "destination", "source", "area", "branch", "transporter"):
+            if entities["groupBy"][0] in ("route", "destination", "source", "area", "branch", "transporter", "vehicleNo"):
                 unique_group_field = entities["groupBy"][0]
         if not unique_group_field and message:
             unique_group_field = detect_unique_or_list_field(message)
@@ -2116,7 +2237,12 @@ class ResponseGenerator:
             if isinstance(api_data, list):
                 for r in api_data:
                     if isinstance(r, dict):
-                        val = r.get(unique_group_field) or r.get(unique_group_field.lower()) or next((v for v in r.values() if isinstance(v, str)), None)
+                        val = (
+                            r.get(unique_group_field)
+                            or r.get(unique_group_field.lower())
+                            or (r.get("vehicle_no") if unique_group_field == "vehicleNo" else None)
+                            or next((v for v in r.values() if isinstance(v, str)), None)
+                        )
                         if val:
                             items.append(str(val))
                     elif isinstance(r, str):
@@ -2129,6 +2255,7 @@ class ResponseGenerator:
                 "area": ("Areas Recorded", "Area", "🏢"),
                 "branch": ("Branches Recorded", "Branch", "🏬"),
                 "transporter": ("Transporters", "Transporter", "🚚"),
+                "vehicleNo": ("Vehicles", "Vehicle", "🚛"),
             }
             title, col_label, icon = field_labels.get(unique_group_field, (f"{unique_group_field.title()} List", unique_group_field.title(), "📋"))
             total_items = len(items) if items else total_trips
