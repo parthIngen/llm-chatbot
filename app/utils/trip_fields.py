@@ -32,6 +32,9 @@ SELECT_COLUMN_LABELS: Dict[str, str] = {
     "FixedELock": "Fixed E-Lock",
     "PortableELock": "Portable E-Lock",
     "vendor": "Vendor",
+    "vendorgps": "Vendor GPS",
+    "vendorfixedelock": "Vendor Fixed E-Lock",
+    "vendorportableelock": "Vendor Portable E-Lock",
 }
 
 SELECT_FIELD_API_ALIASES: Dict[str, Tuple[str, ...]] = {
@@ -61,7 +64,10 @@ SELECT_FIELD_API_ALIASES: Dict[str, Tuple[str, ...]] = {
     "GPS": ("GPS", "gps", "FixedGPS", "fixed_gps_status"),
     "FixedELock": ("FixedELock", "fixed_elock_status", "fixedelock"),
     "PortableELock": ("PortableELock", "portable_elock_status", "portableelock"),
-    "vendor": ("vendor", "vendorgps", "vendor_name"),
+    "vendor": ("vendor", "vendor_name"),
+    "vendorgps": ("vendorgps", "vendor_gps", "vendorGps"),
+    "vendorfixedelock": ("vendorfixedelock", "vendor_fixed_elock", "vendorFixedElock"),
+    "vendorportableelock": ("vendorportableelock", "vendor_portable_elock", "vendorPortableElock"),
 }
 
 

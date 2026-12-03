@@ -2226,6 +2226,13 @@ def detect_unique_or_list_field(message: str) -> Optional[str]:
 
     return None
 
+_VENDOR_SELECT_PATTERNS = (
+    ("vendorfixedelock", re.compile(r'\b(?:vendor[\s_-]*fixed[\s_-]*e[\s_-]*locks?|vendorfixedelock)\b', re.IGNORECASE)),
+    ("vendorportableelock", re.compile(r'\b(?:vendor[\s_-]*portable[\s_-]*e[\s_-]*locks?|vendorportableelock)\b', re.IGNORECASE)),
+    ("vendorgps", re.compile(r'\b(?:vendor[\s_-]*(?:fixed[\s_-]*)?gps|vendorgps)\b', re.IGNORECASE)),
+)
+_VENDOR_SELECT_FIELDS = {canon for canon, _ in _VENDOR_SELECT_PATTERNS}
+
 _SELECT_FIELD_PATTERNS = [
     ("shipmentMethod", re.compile(r'\b(?:shipment\s*methods?|shipmentmethod|shipment_method|feeder\s*types?)\b', re.IGNORECASE)),
     ("shipmentNo", re.compile(r'\b(?:shipment\s*(?:no\.?|numbers?|num|id|#)|shipmentno|shipment_no|trip\s*ids?|tripid|trip_id|docket\s*(?:no\.?|numbers?|id)|awb\s*(?:no\.?|numbers?|id))\b', re.IGNORECASE)),
@@ -2249,13 +2256,17 @@ _SELECT_FIELD_PATTERNS = [
     ("closeremark", re.compile(r'\b(?:close\s*remarks?|closeremark|close_remark)\b', re.IGNORECASE)),
     ("closeByDevice", re.compile(r'\b(?:close\s*by\s*device|closebydevice)\b', re.IGNORECASE)),
     ("tripDistance", re.compile(r'\b(?:trip\s*distances?|tripdistance|distance)\b', re.IGNORECASE)),
+    *_VENDOR_SELECT_PATTERNS,
     ("FixedELock", re.compile(r'\b(?:fixed[\s-]*e[\s-]*lock(?:\s*status)?|fixedelock)\b', re.IGNORECASE)),
     ("PortableELock", re.compile(r'\b(?:portable[\s-]*e[\s-]*lock(?:\s*status)?|portableelock)\b', re.IGNORECASE)),
     ("GPS", re.compile(r'\b(?:fixed[\s-]*gps(?:\s*status)?|gps(?:\s*status)?)\b', re.IGNORECASE)),
     ("vendor", re.compile(r'\b(?:device\s*vendors?|vendors?)\b', re.IGNORECASE)),
 ]
 
-_PROJECTION_ID_FIELDS = {"shipmentNo", "fleetId", "ATA", "ATD", "driverName", "driverMobile"}
+_PROJECTION_ID_FIELDS = {
+    "shipmentNo", "fleetId", "ATA", "ATD", "driverName", "driverMobile",
+    *_VENDOR_SELECT_FIELDS,
+}
 
 
 def extract_select_fields(message: str) -> List[str]:
@@ -2361,6 +2372,61 @@ def extract_select_fields(message: str) -> List[str]:
     if len(ordered) == 1 and ordered[0] in _PROJECTION_ID_FIELDS:
         return ordered
     return []
+
+
+def strip_vendor_select_mentions(message: str) -> str:
+    """
+    Mask vendor-prefixed projection column mentions ('vendor fixedelock',
+    'vendor portable-elock', 'vendor gps') when the query requests column
+    projection so downstream device/vendor rules do not misinterpret them as
+    device filter criteria.
+    """
+    if not message:
+        return message
+    select_fields = extract_select_fields(message)
+    if not any(f in _VENDOR_SELECT_FIELDS for f in select_fields):
+        return message
+    cleaned = message
+    for _, pat in _VENDOR_SELECT_PATTERNS:
+        cleaned = pat.sub(lambda m: ' ' * len(m.group(0)), cleaned)
+    return cleaned
+
+
+def _vendor_filter_sort_key(flt: Any) -> int:
+    """Canonical filter sort key shared by vendor query post-processing paths."""
+    if not isinstance(flt, dict):
+        return 99
+    field = flt.get("field")
+    op = flt.get("operator")
+    if field == "groupId":
+        return 1
+    elif field == "tripStatus":
+        return 2
+    elif field == "runDate" and op == "gte":
+        return 3
+    elif field == "runDate" and op == "lte":
+        return 4
+    elif field in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
+        return 5
+    elif field in ("gps", "GPS", "FixedGPS", "fixedgps"):
+        return 6
+    elif field == "routeCategory":
+        return 7
+    elif field == "shipmentMethod":
+        return 8
+    return 10
+
+
+def _apply_select_projection(payload: Dict[str, Any], message: str, date_grp: Any) -> None:
+    """Convert a query payload to `operation: find` with `select` columns when requested."""
+    select_fields = extract_select_fields(message)
+    if select_fields and not date_grp and extract_single_shipment_lookup(message) is None:
+        payload["operation"] = "find"
+        payload["select"] = select_fields
+        payload.pop("groupBy", None)
+        payload.pop("groupByFormat", None)
+        payload.pop("metrics", None)
+        payload.pop("sort", None)
 
 
 class IntentDetector:
@@ -2689,6 +2755,8 @@ class IntentDetector:
         )
 
         msg_lower = message.lower()
+        dev_msg = strip_vendor_select_mentions(message)
+        dev_msg_lower = dev_msg.lower()
         has_status_keyword = False
         status_override = None
 
@@ -2796,9 +2864,9 @@ class IntentDetector:
             ))
         )
 
-        _multi_device_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_lower))
-        _multi_device_fixed = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', msg_lower))
-        _multi_device_portable = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', msg_lower))
+        _multi_device_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', dev_msg_lower))
+        _multi_device_fixed = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', dev_msg_lower))
+        _multi_device_portable = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', dev_msg_lower))
         _multi_device_count = sum([_multi_device_gps, _multi_device_fixed, _multi_device_portable])
         _is_multi_device_trip_query = bool(
             _multi_device_count >= 2
@@ -3168,8 +3236,8 @@ class IntentDetector:
 
             # Remove hallucinated device analytics & device filters if query has no device mention
             has_device_query = bool(
-                detect_device_analytics(message)
-                or re.search(r'\b(?:gps|elock|e-lock|lock|device|devices)\b', msg_lower)
+                detect_device_analytics(dev_msg)
+                or re.search(r'\b(?:gps|elock|e-lock|lock|device|devices)\b', dev_msg_lower)
             )
             has_delay_query = bool(
                 re.search(r'\b(?:departure\s+(?:was\s+)?delayed|delayed\s+departure|arrival\s+(?:was\s+)?delayed|delayed\s+arrival)\b', msg_lower)
@@ -3575,9 +3643,9 @@ class IntentDetector:
                         re.search(r'\btrips?\s+are\s+inactive\b', msg_lower) is not None
                     )
                     has_device_inactive = bool(
-                        re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', msg_lower)
-                        or (detect_device_analytics(message) and any(
-                            f.get("value") == "inactive" for f in ((detect_device_analytics(message) or {}).get("device_filters") or [])
+                        re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', dev_msg_lower)
+                        or (detect_device_analytics(dev_msg) and any(
+                            f.get("value") == "inactive" for f in ((detect_device_analytics(dev_msg) or {}).get("device_filters") or [])
                         ))
                     )
                     if not explicit_inactive_trip and has_device_inactive:
@@ -3615,10 +3683,10 @@ class IntentDetector:
                         re.search(r'\btrips?\s+are\s+active\b', msg_lower) is not None
                     )
                     has_device_active = bool(
-                        re.search(r'\bactive\s+(?:device|devices|fixed|portable|gps|lock|elock|e-lock)\b', msg_lower)
-                        or re.search(r'\b(?:where\s+)?(?:gps|fixed[\s-]gps|fixed|lock|elock|e-lock|portable|device|devices)\s+(?:is\s+|are\s+|was\s+)?active\b', msg_lower)
+                        re.search(r'\bactive\s+(?:device|devices|fixed|portable|gps|lock|elock|e-lock)\b', dev_msg_lower)
+                        or re.search(r'\b(?:where\s+)?(?:gps|fixed[\s-]gps|fixed|lock|elock|e-lock|portable|device|devices)\s+(?:is\s+|are\s+|was\s+)?active\b', dev_msg_lower)
                         or _is_active_vehicle_query
-                        or bool(detect_device_analytics(message))
+                        or bool(detect_device_analytics(dev_msg))
                     )
                     if not explicit_active_trip and has_device_active:
                         is_active_for_trip = False
@@ -3737,8 +3805,8 @@ class IntentDetector:
                 canonical_vendor = known_device_vendor
                 op = "contains"
 
-                is_vendor_fixed_elock = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', msg_lower))
-                is_vendor_portable_elock = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', msg_lower)) and not is_vendor_fixed_elock
+                is_vendor_fixed_elock = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', dev_msg_lower))
+                is_vendor_portable_elock = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', dev_msg_lower)) and not is_vendor_fixed_elock
 
                 if is_vendor_fixed_elock:
                     vendor_field = "vendorfixedelock"
@@ -3822,21 +3890,21 @@ class IntentDetector:
 
                 is_vendor_fixed_elock = bool(
                     (target_vendor or dev_vendor_match) and (
-                        re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b', msg_lower)
+                        re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b', dev_msg_lower)
                     )
                 )
                 is_vendor_portable_elock = bool(
                     (target_vendor or dev_vendor_match) and not is_vendor_fixed_elock and (
-                        re.search(r'\bportable[\s-]e[\s-]?locks?\b|\bportable[\s-]locks?\b', msg_lower)
+                        re.search(r'\bportable[\s-]e[\s-]?locks?\b|\bportable[\s-]locks?\b', dev_msg_lower)
                     )
                 )
                 is_vendor_gps = bool(
                     not is_vendor_fixed_elock and not is_vendor_portable_elock and (target_vendor or dev_vendor_match) and (
-                        re.search(r'\b(?:[A-Za-z0-9_-]+)\s+gps\s+devices?\b', msg_lower)
-                        or re.search(r'\bgps\s+devices?\s+(?:of|for|from|using|with)\s+[A-Za-z0-9_-]+\b', msg_lower)
-                        or re.search(r'\b(?:ilgic|secutrak|icici|wheelseye)\s+(?:fixed\s+)?gps\b', msg_lower)
-                        or (target_vendor and re.search(rf'\b{re.escape(target_vendor.lower())}\s+(?:fixed\s+)?gps\b', msg_lower))
-                        or re.search(r'\b(?:fixed[\s-]*)?gps\b', msg_lower)
+                        re.search(r'\b(?:[A-Za-z0-9_-]+)\s+gps\s+devices?\b', dev_msg_lower)
+                        or re.search(r'\bgps\s+devices?\s+(?:of|for|from|using|with)\s+[A-Za-z0-9_-]+\b', dev_msg_lower)
+                        or re.search(r'\b(?:ilgic|secutrak|icici|wheelseye)\s+(?:fixed\s+)?gps\b', dev_msg_lower)
+                        or (target_vendor and re.search(rf'\b{re.escape(target_vendor.lower())}\s+(?:fixed\s+)?gps\b', dev_msg_lower))
+                        or re.search(r'\b(?:fixed[\s-]*)?gps\b', dev_msg_lower)
                     )
                 )
 
@@ -3879,6 +3947,13 @@ class IntentDetector:
                         query_payload["filters"].append({"field": "GPS", "operator": "eq", "value": "active"})
                 else:
                     vendor_field = "vendor"
+                    if not detect_device_analytics(dev_msg) and "analytics" in query_payload:
+                        query_payload["analytics"] = [
+                            a for a in query_payload["analytics"]
+                            if isinstance(a, dict) and a.get("type") in ("departureDelayed", "arrivalDelayed")
+                        ]
+                        if not query_payload["analytics"]:
+                            query_payload.pop("analytics", None)
 
                 if canonical_vendor == "ThirdParty":
                     query_payload["filters"] = [
@@ -3921,44 +3996,44 @@ class IntentDetector:
                             })
 
             # --- Single Device & Combo Post-Processing ---
-            has_veh_mention = bool(re.search(r'\bvehicles?\b', msg_lower))
-            without_match = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', msg_lower)
+            has_veh_mention = bool(re.search(r'\bvehicles?\b', dev_msg_lower))
+            without_match = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', dev_msg_lower)
             without_text = without_match.group(1) if without_match else ""
 
             without_fixed_elock = (
                 bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_lower))
-                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_lower)) and not bool(re.search(r'\bportab?le\b', without_text)))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', dev_msg_lower))
+                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', dev_msg_lower)) and not bool(re.search(r'\bportab?le\b', without_text)))
             )
             without_portable = (
                 bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?portab?le\b', msg_lower))
-                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_lower)) and not bool(re.search(r'\bfixed\b', without_text)))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?portab?le\b', dev_msg_lower))
+                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', dev_msg_lower)) and not bool(re.search(r'\bfixed\b', without_text)))
             )
             without_gps = (
                 bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_lower))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:fixed\s+)?gps\b', dev_msg_lower))
             )
 
-            pos_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', msg_lower) if without_match else msg_lower
+            pos_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', dev_msg_lower) if without_match else dev_msg_lower
 
-            has_fixed_elock = (bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_text)) or bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', msg_lower))) and not without_fixed_elock
-            has_portable_elock = (bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', pos_text)) or bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', msg_lower))) and not without_portable
-            has_fixed_gps = (bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', pos_text)) or bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', msg_lower))) and not without_gps
-            _is_devices_together = bool(re.search(r'\btogether\b', msg_lower))
-            _is_device_trips = bool(re.search(r'\b(?:device\s+trips?|device\s+data|device\s+report)\b', msg_lower))
+            has_fixed_elock = (bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', pos_text)) or bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', dev_msg_lower))) and not without_fixed_elock
+            has_portable_elock = (bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', pos_text)) or bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', dev_msg_lower))) and not without_portable
+            has_fixed_gps = (bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', pos_text)) or bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', dev_msg_lower))) and not without_gps
+            _is_devices_together = bool(re.search(r'\btogether\b', dev_msg_lower))
+            _is_device_trips = bool(re.search(r'\b(?:device\s+trips?|device\s+data|device\s+report)\b', dev_msg_lower))
             _is_gps_na = bool(
-                re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', msg_lower)
-                or re.search(r'\bgps\s+is\s+(?:na|inactive|not\s+applicable|not\s+captured)\b', msg_lower)
-                or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', msg_lower)
-                or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', msg_lower)
+                re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', dev_msg_lower)
+                or re.search(r'\bgps\s+is\s+(?:na|inactive|not\s+applicable|not\s+captured)\b', dev_msg_lower)
+                or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', dev_msg_lower)
+                or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', dev_msg_lower)
             )
             _is_fixed_portable_elock_combo = (
                 has_fixed_elock
                 and has_portable_elock
                 and not has_fixed_gps
-                and not bool(re.search(r'\b(?:gps|withoutorgps|not\s+(?:fixed|portable)|without\s+(?:fixed|portable))\b', msg_lower))
-                and not bool(re.search(r'\b(?:only|single|sole)\b', msg_lower))
+                and not bool(re.search(r'\b(?:gps|withoutorgps|not\s+(?:fixed|portable)|without\s+(?:fixed|portable))\b', dev_msg_lower))
+                and not bool(re.search(r'\b(?:only|single|sole)\b', dev_msg_lower))
             )
 
             def _get_device_status(msg: str, default: str = "existing") -> str:
@@ -4084,22 +4159,22 @@ class IntentDetector:
             # 4a. No GPS / Vehicles without GPS (e.g. "How many vehicles had no GPS in Aug 2026?")
             _is_no_gps_vehicle_query = bool(
                 (
-                    re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', msg_lower)
-                    or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', msg_lower)
-                    or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', msg_lower)
-                    or re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower)
+                    re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', dev_msg_lower)
+                    or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', dev_msg_lower)
+                    or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', dev_msg_lower)
+                    or re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', dev_msg_lower)
                 )
-                and re.search(r'\bvehicles?\b', msg_lower)
+                and re.search(r'\bvehicles?\b', dev_msg_lower)
             )
 
             # 4b. GPS Trip Query (e.g. "Show GPS trip counts for Empty feeder routes in Aug 2026")
             _is_gps_exception = bool(
-                re.search(r'\bfixed[\s-]gps\s+(?:as\s+)?(?:nogps|inactive|na|gpsinactive)\b', msg_lower)
-                or re.search(r'\bgps\s+as\s+(?:nogps|inactive|na|gpsinactive)\b', msg_lower)
-                or re.search(r'\bgpsinactive\b', msg_lower)
+                re.search(r'\bfixed[\s-]gps\s+(?:as\s+)?(?:nogps|inactive|na|gpsinactive)\b', dev_msg_lower)
+                or re.search(r'\bgps\s+as\s+(?:nogps|inactive|na|gpsinactive)\b', dev_msg_lower)
+                or re.search(r'\bgpsinactive\b', dev_msg_lower)
             )
             _is_gps_trip_query = (
-                bool(re.search(r'\bgps\b', msg_lower))
+                bool(re.search(r'\bgps\b', dev_msg_lower))
                 and not has_fixed_elock
                 and not has_portable_elock
                 and not _is_devices_together
@@ -4111,7 +4186,7 @@ class IntentDetector:
                 and not _is_network_vs_local_query
                 and not _is_trip_type_breakdown_query
                 and not _is_across_trip_types
-                and not bool(detect_device_analytics(message))
+                and not bool(detect_device_analytics(dev_msg))
                 and not target_vendor
                 and not dev_vendor_match
             )
@@ -4150,7 +4225,7 @@ class IntentDetector:
                         reordered[k] = v
                 query_payload.clear()
                 query_payload.update(reordered)
-            elif _is_network_vs_local_query and not bool(detect_device_analytics(message)):
+            elif _is_network_vs_local_query and not bool(detect_device_analytics(dev_msg)):
                 is_non_gps = bool(re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower))
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
@@ -4245,8 +4320,8 @@ class IntentDetector:
                         reordered[k] = v
                 query_payload.clear()
                 query_payload.update(reordered)
-            elif detect_device_analytics(message) and not (target_vendor or extract_device_vendor(msg_lower)):
-                _device_analytics = detect_device_analytics(message)
+            elif detect_device_analytics(dev_msg) and not (target_vendor or extract_device_vendor(msg_lower)):
+                _device_analytics = detect_device_analytics(dev_msg)
                 if _device_analytics is not None:
                     query_payload["analytics"] = [{"type": _device_analytics["analytics_type"]}]
                     if _device_analytics.get("device_filters"):
@@ -4903,7 +4978,7 @@ class IntentDetector:
                     f for f in query_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") in ["routeType", "routeCategory", "tripType"])
                 ]
-            elif route_category_value and not _is_network_vs_local_query and not _is_trip_type_breakdown_query and not _is_shipment_method_breakdown_query and (not bool(detect_device_analytics(message)) or _is_fixed_portable_elock_combo):
+            elif route_category_value and not _is_network_vs_local_query and not _is_trip_type_breakdown_query and not _is_shipment_method_breakdown_query and (not bool(detect_device_analytics(dev_msg)) or _is_fixed_portable_elock_combo):
                 # Remove any routeType, routeCategory, or tripType filter the LLM may have generated
                 query_payload["filters"] = [
                     f for f in query_payload["filters"]
@@ -5055,7 +5130,7 @@ class IntentDetector:
                         "value": detected_ata_val
                     })
 
-                if detect_device_analytics(message):
+                if detect_device_analytics(dev_msg):
                     query_payload["filters"].sort(key=_device_analytics_sort_key)
 
             # --- Source / Destination Post-Processing ---
@@ -5132,7 +5207,7 @@ class IntentDetector:
                 if len(detected_sms) <= 1 and query_payload.get("groupBy") == ["shipmentMethod"]:
                     query_payload.pop("groupBy", None)
                     query_payload.pop("metrics", None)
-                if detect_device_analytics(message):
+                if detect_device_analytics(dev_msg):
                     query_payload["filters"].sort(key=_device_analytics_sort_key)
             elif _is_shipment_method_breakdown_query:
                 query_payload["filters"] = [
@@ -5648,7 +5723,7 @@ class IntentDetector:
                     return 10
 
                 query_payload["filters"].sort(key=_trip_type_breakdown_sort_key)
-            elif _is_network_vs_local_query and not bool(detect_device_analytics(message)):
+            elif _is_network_vs_local_query and not bool(detect_device_analytics(dev_msg)):
                 is_non_gps = bool(re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower))
                 def _network_vs_local_sort_key(flt):
                     if not isinstance(flt, dict):
@@ -5734,30 +5809,7 @@ class IntentDetector:
 
                 query_payload["filters"].sort(key=_gps_trip_sort_key)
             elif target_vendor and not _is_devices_together:
-                def _vendor_sort_key(flt):
-                    if not isinstance(flt, dict):
-                        return 99
-                    field = flt.get("field")
-                    op = flt.get("operator")
-                    if field == "groupId":
-                        return 1
-                    elif field == "tripStatus":
-                        return 2
-                    elif field == "runDate" and op == "gte":
-                        return 3
-                    elif field == "runDate" and op == "lte":
-                        return 4
-                    elif field in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
-                        return 5
-                    elif field in ("gps", "GPS", "FixedGPS", "fixedgps"):
-                        return 6
-                    elif field == "routeCategory":
-                        return 7
-                    elif field == "shipmentMethod":
-                        return 8
-                    return 10
-
-                query_payload["filters"].sort(key=_vendor_sort_key)
+                query_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if _is_include_cancelled:
                 query_payload["filters"] = [
@@ -5780,7 +5832,7 @@ class IntentDetector:
                         "value": target_status
                     })
                 if target_vendor and not _is_devices_together:
-                    query_payload["filters"].sort(key=_vendor_sort_key)
+                    query_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if is_vendor_running_query and not has_date_specified:
                 query_payload["filters"] = [
@@ -5788,7 +5840,7 @@ class IntentDetector:
                     if not (isinstance(f, dict) and f.get("field") == "runDate")
                 ]
             if is_vendor_running_query and target_vendor and not _is_devices_together:
-                query_payload["filters"].sort(key=_vendor_sort_key)
+                query_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if _is_transporter_unique_vehicles_query:
                 query_payload["filters"].sort(key=_transporter_unique_vehicles_sort_key)
@@ -6005,7 +6057,7 @@ class IntentDetector:
                         reordered[k] = query_payload[k]
                 query_payload.clear()
                 query_payload.update(reordered)
-            elif not (_is_fixed_portable_elock_combo or _is_multi_device_trip_query or _is_transporter_unique_vehicles_query or is_vendor_running_query or _is_active_device_elock_query or _is_active_device_portable_query or _is_distinct_transporter_query or _is_portable_elock_trip_query or _is_fixed_elock_trip_query or _is_fixed_gps_combo or _is_fixed_gps_only or _is_portable_elock_only or _is_fixed_elock_only or _is_trip_type_breakdown_query or _is_network_vs_local_query or _is_no_gps_vehicle_query or _is_gps_trip_query or (target_vendor and not _is_devices_together) or bool(detect_device_analytics(message))):
+            elif not (_is_fixed_portable_elock_combo or _is_multi_device_trip_query or _is_transporter_unique_vehicles_query or is_vendor_running_query or _is_active_device_elock_query or _is_active_device_portable_query or _is_distinct_transporter_query or _is_portable_elock_trip_query or _is_fixed_elock_trip_query or _is_fixed_gps_combo or _is_fixed_gps_only or _is_portable_elock_only or _is_fixed_elock_only or _is_trip_type_breakdown_query or _is_network_vs_local_query or _is_no_gps_vehicle_query or _is_gps_trip_query or (target_vendor and not _is_devices_together) or bool(detect_device_analytics(dev_msg))):
                 query_payload["filters"].sort(key=_standard_filter_sort_key)
 
             date_grp = detect_date_grouping(message)
@@ -6030,14 +6082,7 @@ class IntentDetector:
             else:
                 apply_last_n_days_report_grouping(query_payload, message)
 
-            select_fields = extract_select_fields(message)
-            if select_fields and not date_grp and extract_single_shipment_lookup(message) is None:
-                query_payload["operation"] = "find"
-                query_payload["select"] = select_fields
-                query_payload.pop("groupBy", None)
-                query_payload.pop("groupByFormat", None)
-                query_payload.pop("metrics", None)
-                query_payload.pop("sort", None)
+            _apply_select_projection(query_payload, message, date_grp)
 
             if "filters" in query_payload and isinstance(query_payload["filters"], list):
                 query_payload["filters"] = [
@@ -6348,9 +6393,9 @@ class IntentDetector:
                 if str(fld).lower() in ("atd", "ata"):
                     return 8
                 return 9
-            fb_multi_device_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', msg_lower))
-            fb_multi_device_fixed = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', msg_lower))
-            fb_multi_device_portable = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', msg_lower))
+            fb_multi_device_gps = bool(re.search(r'\b(?:fixed[\s-]gps|gps)\b', dev_msg_lower))
+            fb_multi_device_fixed = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', dev_msg_lower))
+            fb_multi_device_portable = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', dev_msg_lower))
             fb_multi_device_count = sum([fb_multi_device_gps, fb_multi_device_fixed, fb_multi_device_portable])
             fb_is_multi_device_trip_query = bool(
                 fb_multi_device_count >= 2
@@ -6617,9 +6662,9 @@ class IntentDetector:
                             re.search(r'\btrips?\s+are\s+inactive\b', msg_lower) is not None
                         )
                         has_device_inactive = bool(
-                            re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', msg_lower)
-                            or (detect_device_analytics(message) and any(
-                                f.get("value") == "inactive" for f in ((detect_device_analytics(message) or {}).get("device_filters") or [])
+                            re.search(r'\b(?:gps|fixed[\s-]gps|lock|elock|e-lock|portable|fixed|device)\s+inactive\b', dev_msg_lower)
+                            or (detect_device_analytics(dev_msg) and any(
+                                f.get("value") == "inactive" for f in ((detect_device_analytics(dev_msg) or {}).get("device_filters") or [])
                             ))
                         )
                         if not explicit_inactive_trip and has_device_inactive:
@@ -6669,10 +6714,10 @@ class IntentDetector:
                         )
                         if not explicit_active_trip:
                             has_device_active = bool(
-                                re.search(r'\bactive\s+(?:device|devices|fixed|portable|gps|lock|elock|e-lock)\b', msg_lower)
-                                or re.search(r'\b(?:where\s+)?(?:gps|fixed[\s-]gps|fixed|lock|elock|e-lock|portable|device|devices)\s+(?:is\s+|are\s+|was\s+)?active\b', msg_lower)
+                                re.search(r'\bactive\s+(?:device|devices|fixed|portable|gps|lock|elock|e-lock)\b', dev_msg_lower)
+                                or re.search(r'\b(?:where\s+)?(?:gps|fixed[\s-]gps|fixed|lock|elock|e-lock|portable|device|devices)\s+(?:is\s+|are\s+|was\s+)?active\b', dev_msg_lower)
                                 or fb_is_active_vehicle_query
-                                or bool(detect_device_analytics(message))
+                                or bool(detect_device_analytics(dev_msg))
                             )
                             if has_device_active:
                                 fb_is_active_for_trip = False
@@ -6768,44 +6813,44 @@ class IntentDetector:
                         )
 
             # Apply the same single-device and device-combo post-processing to fallback
-            fb_has_veh_mention = bool(re.search(r'\bvehicles?\b', msg_lower))
-            fb_without_match = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', msg_lower)
+            fb_has_veh_mention = bool(re.search(r'\bvehicles?\b', dev_msg_lower))
+            fb_without_match = re.search(r'\b(?:without|excluding|except|no|not\s+having)\b\s*(.*)', dev_msg_lower)
             fb_without_text = fb_without_match.group(1) if fb_without_match else ""
 
             fb_without_fixed_elock = (
                 bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', fb_without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', msg_lower))
-                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_lower)) and not bool(re.search(r'\bportab?le\b', fb_without_text)))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?fixed[\s-]*(?:e[\s-]?)?locks?\b', dev_msg_lower))
+                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', dev_msg_lower)) and not bool(re.search(r'\bportab?le\b', fb_without_text)))
             )
             fb_without_portable = (
                 bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', fb_without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?portab?le\b', msg_lower))
-                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', msg_lower)) and not bool(re.search(r'\bfixed\b', fb_without_text)))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?portab?le\b', dev_msg_lower))
+                or (bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:e[\s-]?)?locks?\b', dev_msg_lower)) and not bool(re.search(r'\bfixed\b', fb_without_text)))
             )
             fb_without_gps = (
                 bool(re.search(r'\b(?:fixed[\s-]*)?gps\b', fb_without_text))
-                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:fixed\s+)?gps\b', msg_lower))
+                or bool(re.search(r'\b(?:without|no|not\s+having|excluding|except)\s+(?:any\s+)?(?:fixed\s+)?gps\b', dev_msg_lower))
             )
 
-            fb_pos_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', msg_lower) if fb_without_match else msg_lower
+            fb_pos_text = re.sub(r'\b(?:without|excluding|except)\b.*', '', dev_msg_lower) if fb_without_match else dev_msg_lower
 
-            fb_has_fixed_elock = (bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', fb_pos_text)) or bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', msg_lower))) and not fb_without_fixed_elock
-            fb_has_portable_elock = (bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', fb_pos_text)) or bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', msg_lower))) and not fb_without_portable
-            fb_has_fixed_gps = (bool(re.search(r'\bfixed[\s-]gps\b', fb_pos_text)) or bool(re.search(r'\bfixed[\s-]gps\b', msg_lower))) and not fb_without_gps
-            fb_is_devices_together = bool(re.search(r'\btogether\b', msg_lower))
-            fb_is_device_trips = bool(re.search(r'\b(?:device\s+trips?|device\s+data|device\s+report)\b', msg_lower))
+            fb_has_fixed_elock = (bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', fb_pos_text)) or bool(re.search(r'\bfixed[\s-]*(?:e[\s-]?)?locks?\b', dev_msg_lower))) and not fb_without_fixed_elock
+            fb_has_portable_elock = (bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', fb_pos_text)) or bool(re.search(r'\bportab?le[\s-]*(?:e[\s-]?)?locks?\b|\bportab?le\b', dev_msg_lower))) and not fb_without_portable
+            fb_has_fixed_gps = (bool(re.search(r'\bfixed[\s-]gps\b', fb_pos_text)) or bool(re.search(r'\bfixed[\s-]gps\b', dev_msg_lower))) and not fb_without_gps
+            fb_is_devices_together = bool(re.search(r'\btogether\b', dev_msg_lower))
+            fb_is_device_trips = bool(re.search(r'\b(?:device\s+trips?|device\s+data|device\s+report)\b', dev_msg_lower))
             fb_is_gps_na = bool(
-                re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', msg_lower)
-                or re.search(r'\bgps\s+is\s+(?:na|inactive|not\s+applicable|not\s+captured)\b', msg_lower)
-                or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', msg_lower)
-                or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', msg_lower)
+                re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', dev_msg_lower)
+                or re.search(r'\bgps\s+is\s+(?:na|inactive|not\s+applicable|not\s+captured)\b', dev_msg_lower)
+                or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', dev_msg_lower)
+                or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', dev_msg_lower)
             )
             fb_is_fixed_portable_elock_combo = (
                 fb_has_fixed_elock
                 and fb_has_portable_elock
                 and not fb_has_fixed_gps
-                and not bool(re.search(r'\b(?:gps|withoutorgps|not\s+(?:fixed|portable)|without\s+(?:fixed|portable))\b', msg_lower))
-                and not bool(re.search(r'\b(?:only|single|sole)\b', msg_lower))
+                and not bool(re.search(r'\b(?:gps|withoutorgps|not\s+(?:fixed|portable)|without\s+(?:fixed|portable))\b', dev_msg_lower))
+                and not bool(re.search(r'\b(?:only|single|sole)\b', dev_msg_lower))
             )
 
             def _fb_get_device_status(msg: str, default: str = "existing") -> str:
@@ -6930,21 +6975,21 @@ class IntentDetector:
 
             fb_is_no_gps_vehicle_query = bool(
                 (
-                    re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', msg_lower)
-                    or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', msg_lower)
-                    or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', msg_lower)
-                    or re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower)
+                    re.search(r'\b(?:no|without(?:\s+any)?|had\s+no|lacking)\s+(?:a\s+)?(?:fixed[\s-]*)?gps(?:\s+device)?\b', dev_msg_lower)
+                    or re.search(r'\b(?:fixed[\s-]*)?gps\s+(?:is\s+)?(?:not\s+available|absent|na)\b', dev_msg_lower)
+                    or re.search(r'\bnon[\s\-_]*(?:fixed[\s-]*)?gps\b', dev_msg_lower)
+                    or re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', dev_msg_lower)
                 )
-                and re.search(r'\bvehicles?\b', msg_lower)
+                and re.search(r'\bvehicles?\b', dev_msg_lower)
             )
 
             fb_is_gps_exception = bool(
-                re.search(r'\bfixed[\s-]gps\s+(?:as\s+)?(?:nogps|inactive|na|gpsinactive)\b', msg_lower)
-                or re.search(r'\bgps\s+as\s+(?:nogps|inactive|na|gpsinactive)\b', msg_lower)
-                or re.search(r'\bgpsinactive\b', msg_lower)
+                re.search(r'\bfixed[\s-]gps\s+(?:as\s+)?(?:nogps|inactive|na|gpsinactive)\b', dev_msg_lower)
+                or re.search(r'\bgps\s+as\s+(?:nogps|inactive|na|gpsinactive)\b', dev_msg_lower)
+                or re.search(r'\bgpsinactive\b', dev_msg_lower)
             )
             fb_is_gps_trip_query = (
-                bool(re.search(r'\bgps\b', msg_lower))
+                bool(re.search(r'\bgps\b', dev_msg_lower))
                 and not fb_has_fixed_elock
                 and not fb_has_portable_elock
                 and not fb_is_devices_together
@@ -6956,7 +7001,7 @@ class IntentDetector:
                 and not fb_is_network_vs_local_query
                 and not fb_is_trip_type_breakdown_query
                 and not fb_is_across_trip_types
-                and not bool(detect_device_analytics(message))
+                and not bool(detect_device_analytics(dev_msg))
                 and not fb_target_vendor
                 and not fb_dev_vendor_match
             )
@@ -6995,7 +7040,7 @@ class IntentDetector:
                         reordered[k] = v
                 fallback_payload.clear()
                 fallback_payload.update(reordered)
-            elif fb_is_network_vs_local_query and not bool(detect_device_analytics(message)):
+            elif fb_is_network_vs_local_query and not bool(detect_device_analytics(dev_msg)):
                 fb_is_non_gps = bool(re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower))
                 fallback_payload["filters"] = [
                     f for f in fallback_payload["filters"]
@@ -7090,8 +7135,8 @@ class IntentDetector:
                         reordered[k] = v
                 fallback_payload.clear()
                 fallback_payload.update(reordered)
-            elif detect_device_analytics(message) and not (fb_target_vendor or extract_device_vendor(msg_lower)):
-                fb_device_analytics = detect_device_analytics(message)
+            elif detect_device_analytics(dev_msg) and not (fb_target_vendor or extract_device_vendor(msg_lower)):
+                fb_device_analytics = detect_device_analytics(dev_msg)
                 if fb_device_analytics is not None:
                     fallback_payload["analytics"] = [{"type": fb_device_analytics["analytics_type"]}]
                     if fb_device_analytics.get("device_filters"):
@@ -7596,7 +7641,7 @@ class IntentDetector:
                     f for f in fallback_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") in ["routeType", "routeCategory", "tripType"])
                 ]
-            elif fb_route_category and not fb_is_network_vs_local_query and not fb_is_trip_type_breakdown_query and (not bool(detect_device_analytics(message)) or fb_is_fixed_portable_elock_combo):
+            elif fb_route_category and not fb_is_network_vs_local_query and not fb_is_trip_type_breakdown_query and (not bool(detect_device_analytics(dev_msg)) or fb_is_fixed_portable_elock_combo):
                 fallback_payload["filters"] = [
                     f for f in fallback_payload["filters"]
                     if not (isinstance(f, dict) and f.get("field") in ["routeType", "routeCategory", "tripType"])
@@ -7632,7 +7677,7 @@ class IntentDetector:
                 if len(fb_sms) <= 1 and fallback_payload.get("groupBy") == ["shipmentMethod"]:
                     fallback_payload.pop("groupBy", None)
                     fallback_payload.pop("metrics", None)
-                if detect_device_analytics(message):
+                if detect_device_analytics(dev_msg):
                     fallback_payload["filters"].sort(key=_fb_device_analytics_sort_key)
             elif fb_is_shipment_method_breakdown_query:
                 fallback_payload["filters"] = [
@@ -7823,8 +7868,8 @@ class IntentDetector:
                 fb_canonical_vendor = fb_known_device_vendor
                 fb_op = "contains"
 
-                fb_is_vendor_fixed_elock = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', msg_lower))
-                fb_is_vendor_portable_elock = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', msg_lower)) and not fb_is_vendor_fixed_elock
+                fb_is_vendor_fixed_elock = bool(re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b|\bfixedelock\b', dev_msg_lower))
+                fb_is_vendor_portable_elock = bool(re.search(r'\bportab?le[\s-]e[\s-]?locks?\b|\bportab?le[\s-]locks?\b|\bportableelock\b', dev_msg_lower)) and not fb_is_vendor_fixed_elock
 
                 if fb_is_vendor_fixed_elock:
                     fb_vendor_field = "vendorfixedelock"
@@ -7889,21 +7934,21 @@ class IntentDetector:
 
                 fb_is_vendor_fixed_elock = bool(
                     (fb_target_vendor or fb_dev_vendor_match) and (
-                        re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b', msg_lower)
+                        re.search(r'\bfixed[\s-]e[\s-]?locks?\b|\bfixed[\s-]locks?\b', dev_msg_lower)
                     )
                 )
                 fb_is_vendor_portable_elock = bool(
                     (fb_target_vendor or fb_dev_vendor_match) and not fb_is_vendor_fixed_elock and (
-                        re.search(r'\bportable[\s-]e[\s-]?locks?\b|\bportable[\s-]locks?\b', msg_lower)
+                        re.search(r'\bportable[\s-]e[\s-]?locks?\b|\bportable[\s-]locks?\b', dev_msg_lower)
                     )
                 )
                 fb_is_vendor_gps = bool(
                     not fb_is_vendor_fixed_elock and not fb_is_vendor_portable_elock and (fb_target_vendor or fb_dev_vendor_match) and (
-                        re.search(r'\b(?:[A-Za-z0-9_-]+)\s+gps\s+devices?\b', msg_lower)
-                        or re.search(r'\bgps\s+devices?\s+(?:of|for|from|using|with)\s+[A-Za-z0-9_-]+\b', msg_lower)
-                        or re.search(r'\b(?:ilgic|secutrak|icici|wheelseye)\s+(?:fixed\s+)?gps\b', msg_lower)
-                        or (fb_target_vendor and re.search(rf'\b{re.escape(fb_target_vendor.lower())}\s+(?:fixed\s+)?gps\b', msg_lower))
-                        or re.search(r'\b(?:fixed[\s-]*)?gps\b', msg_lower)
+                        re.search(r'\b(?:[A-Za-z0-9_-]+)\s+gps\s+devices?\b', dev_msg_lower)
+                        or re.search(r'\bgps\s+devices?\s+(?:of|for|from|using|with)\s+[A-Za-z0-9_-]+\b', dev_msg_lower)
+                        or re.search(r'\b(?:ilgic|secutrak|icici|wheelseye)\s+(?:fixed\s+)?gps\b', dev_msg_lower)
+                        or (fb_target_vendor and re.search(rf'\b{re.escape(fb_target_vendor.lower())}\s+(?:fixed\s+)?gps\b', dev_msg_lower))
+                        or re.search(r'\b(?:fixed[\s-]*)?gps\b', dev_msg_lower)
                     )
                 )
 
@@ -7946,6 +7991,13 @@ class IntentDetector:
                         fallback_payload["filters"].append({"field": "GPS", "operator": "eq", "value": "active"})
                 else:
                     fb_vendor_field = "vendor"
+                    if not detect_device_analytics(dev_msg) and "analytics" in fallback_payload:
+                        fallback_payload["analytics"] = [
+                            a for a in fallback_payload["analytics"]
+                            if isinstance(a, dict) and a.get("type") in ("departureDelayed", "arrivalDelayed")
+                        ]
+                        if not fallback_payload["analytics"]:
+                            fallback_payload.pop("analytics", None)
 
                 if fb_canonical_vendor == "ThirdParty":
                     fallback_payload["filters"] = [
@@ -8172,7 +8224,7 @@ class IntentDetector:
                     return 10
 
                 fallback_payload["filters"].sort(key=_fb_trip_type_breakdown_sort_key)
-            elif fb_is_network_vs_local_query and not bool(detect_device_analytics(message)):
+            elif fb_is_network_vs_local_query and not bool(detect_device_analytics(dev_msg)):
                 fb_is_non_gps = bool(re.search(r'\b(?:non[\s-]?gps|no[\s-]?gps|without\s+(?:any\s+)?gps|had\s+no\s+(?:any\s+)?gps|nogps)\b', msg_lower))
                 def _fb_network_vs_local_sort_key(flt):
                     if not isinstance(flt, dict):
@@ -8258,30 +8310,7 @@ class IntentDetector:
 
                 fallback_payload["filters"].sort(key=_fb_gps_trip_sort_key)
             elif fb_target_vendor and not fb_is_devices_together:
-                def _fb_vendor_sort_key(flt):
-                    if not isinstance(flt, dict):
-                        return 99
-                    field = flt.get("field")
-                    op = flt.get("operator")
-                    if field == "groupId":
-                        return 1
-                    elif field == "tripStatus":
-                        return 2
-                    elif field == "runDate" and op == "gte":
-                        return 3
-                    elif field == "runDate" and op == "lte":
-                        return 4
-                    elif field in ("vendor", "vendorgps", "vendorfixedelock", "vendorportableelock"):
-                        return 5
-                    elif field in ("gps", "GPS", "FixedGPS", "fixedgps"):
-                        return 6
-                    elif field == "routeCategory":
-                        return 7
-                    elif field == "shipmentMethod":
-                        return 8
-                    return 10
-
-                fallback_payload["filters"].sort(key=_fb_vendor_sort_key)
+                fallback_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if fb_is_include_cancelled:
                 fallback_payload["filters"] = [
@@ -8304,7 +8333,7 @@ class IntentDetector:
                         "value": target_status
                     })
                 if fb_target_vendor and not fb_is_devices_together:
-                    fallback_payload["filters"].sort(key=_fb_vendor_sort_key)
+                    fallback_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if fb_is_vendor_running_query and not fb_has_date_specified:
                 fallback_payload["filters"] = [
@@ -8312,7 +8341,7 @@ class IntentDetector:
                     if not (isinstance(f, dict) and f.get("field") == "runDate")
                 ]
             if fb_is_vendor_running_query and fb_target_vendor and not fb_is_devices_together:
-                fallback_payload["filters"].sort(key=_fb_vendor_sort_key)
+                fallback_payload["filters"].sort(key=_vendor_filter_sort_key)
 
             if fb_is_transporter_unique_vehicles_query:
                 fallback_payload["filters"].sort(key=_fb_transporter_unique_vehicles_sort_key)
@@ -8568,7 +8597,7 @@ class IntentDetector:
                         "value": fb_detected_ata_val
                     })
 
-                if detect_device_analytics(message):
+                if detect_device_analytics(dev_msg):
                     fallback_payload["filters"].sort(key=_fb_device_analytics_sort_key)
 
             if fb_is_multi_device_trip_query:
@@ -8795,7 +8824,7 @@ class IntentDetector:
                     return 15
                 return 20
 
-            if not (fb_is_fixed_portable_elock_combo or fb_is_multi_device_trip_query or fb_is_transporter_unique_vehicles_query or fb_is_vendor_running_query or fb_is_active_device_elock_query or fb_is_active_device_portable_query or fb_is_distinct_transporter_query or fb_is_portable_elock_trip_query or fb_is_fixed_elock_trip_query or fb_is_fixed_gps_combo or fb_is_fixed_gps_only or fb_is_portable_elock_only or fb_is_fixed_elock_only or fb_is_trip_type_breakdown_query or fb_is_network_vs_local_query or fb_is_no_gps_vehicle_query or fb_is_gps_trip_query or (fb_target_vendor and not fb_is_devices_together) or bool(detect_device_analytics(message))):
+            if not (fb_is_fixed_portable_elock_combo or fb_is_multi_device_trip_query or fb_is_transporter_unique_vehicles_query or fb_is_vendor_running_query or fb_is_active_device_elock_query or fb_is_active_device_portable_query or fb_is_distinct_transporter_query or fb_is_portable_elock_trip_query or fb_is_fixed_elock_trip_query or fb_is_fixed_gps_combo or fb_is_fixed_gps_only or fb_is_portable_elock_only or fb_is_fixed_elock_only or fb_is_trip_type_breakdown_query or fb_is_network_vs_local_query or fb_is_no_gps_vehicle_query or fb_is_gps_trip_query or (fb_target_vendor and not fb_is_devices_together) or bool(detect_device_analytics(dev_msg))):
                 fallback_payload["filters"].sort(key=_fb_standard_filter_sort_key)
 
             fb_date_grp = detect_date_grouping(message)
@@ -8819,6 +8848,8 @@ class IntentDetector:
                     fallback_payload["select"] = []
             else:
                 apply_last_n_days_report_grouping(fallback_payload, message)
+
+            _apply_select_projection(fallback_payload, message, fb_date_grp)
 
             if "filters" in fallback_payload and isinstance(fallback_payload["filters"], list):
                 fallback_payload["filters"] = [
